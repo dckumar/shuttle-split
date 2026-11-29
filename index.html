@@ -289,7 +289,8 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
       <p class="stat" id="perShuttle"></p>
     </section>
     <section aria-labelledby="h-players">
-      <h2 id="h-players">Players</h2>
+      <h2 id="h-players">Club players</h2>
+      <p class="hint">One list for every 3apes.club app. Names added or removed here show up in Canteen too.</p>
       <form class="addp" id="addForm">
         <input id="newName" type="text" placeholder="Add a name" autocomplete="off" aria-label="Player name">
         <button class="primary" type="submit">Add</button>
@@ -346,15 +347,30 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     if (b === box()) return { cost: Number(raw.boxCost) || 0, buyer: raw.buyer || "" };
     return { cost: 0, buyer: "" };
   };
-  const players = () => Object.entries(raw.players || {}).filter(([, v]) => isObj(v) && !v.removed && typeof v.name === "string")
+  // Club roster (club/roster) is shared by every 3apes.club app. Until it exists, fall back to this app's own list.
+  let roster = {}, rosterRef = null, rosterLive = false;
+  function allPlayers() {
+    const legacy = isObj(raw.players) ? raw.players : {};
+    if (!rosterLive) return legacy;
+    const out = { ...legacy };
+    for (const [id, v] of Object.entries(roster)) if (isObj(v)) out[id] = { ...v, upi: typeof v.upi === "string" ? v.upi : (legacy[id] || {}).upi };
+    return out;
+  }
+  function patchPlayers(pp) {
+    if (rosterRef && rosterLive) {
+      roster = merge(roster, pp); render();
+      queue(() => rosterRef.update({ players: pp }));
+    } else patchSettings({ players: pp });
+  }
+  const players = () => Object.entries(allPlayers()).filter(([, v]) => isObj(v) && !v.removed && typeof v.name === "string")
     .sort((a, b) => (a[1].order || 0) - (b[1].order || 0)).map(([id, v]) => ({ id, name: v.name }));
   const gamesOf = b => gameDocs.filter(g => (Number(g.box) || 1) === b && Array.isArray(g.p)).sort((a, c) => a.at - c.at);
   const paysOf = b => payDocs.filter(p => (Number(p.box) || 1) === b);
   const adjOf = b => (isObj(raw.adj) && isObj(raw.adj[b])) ? raw.adj[b] : {};
-  const nameOf = id => { const v = (raw.players || {})[id]; return v && v.name ? v.name : "Removed player"; };
+  const nameOf = id => { const v = allPlayers()[id]; return v && v.name ? v.name : "Removed player"; };
   const money = v => (raw.cur || "") + r2(v).toLocaleString(undefined, { minimumFractionDigits: r2(v) % 1 ? 2 : 0, maximumFractionDigits: 2 });
   const fmtQ = q => { const s = Math.floor(q / 4), r = q % 4; const fr = ["", "¼", "½", "¾"][r]; return (s ? s : (fr ? "" : "0")) + fr; };
-  const upiOf = id => { const v = (raw.players || {})[id]; return v && typeof v.upi === "string" ? v.upi.trim() : ""; };
+  const upiOf = id => { const v = allPlayers()[id]; return v && typeof v.upi === "string" ? v.upi.trim() : ""; };
   const validUpi = v => /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9.-]{1,64}$/.test(v);
   // Opens Google Pay with the buyer's UPI ID, name and the amount filled in. The payer still confirms in the app.
   function payLink(buyerId, amount, b) {
@@ -727,10 +743,9 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     render();
   }
   function removePlayer(id) {
-    const v = raw.players[id] || {};
-    const patch = { players: { [id]: { name: v.name || "", order: v.order || 0, removed: true } } };
-    if (boxInfo(box()).buyer === id) Object.assign(patch, merge(patch, setBox({ buyer: "" })));
-    patchSettings(patch);
+    const v = allPlayers()[id] || {};
+    patchPlayers({ [id]: { name: v.name || "", order: v.order || 0, removed: true } });
+    if (boxInfo(box()).buyer === id) patchSettings(setBox({ buyer: "" }));
   }
   let toastTimer;
   function toast(text, undo) {
@@ -764,10 +779,9 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     if (!buyer) { $("nbMsg").textContent = "Pick who bought the box."; return; }
     if (!cost) { $("nbMsg").textContent = "Enter the price of the box."; return; }
     if (upi && !validUpi(upi)) { $("nbMsg").textContent = "That UPI ID doesn't look right. It should look like 9876543210@okaxis, or leave it empty."; return; }
-    let patch = setBox({ buyer, cost });
-    if (upi && upi !== upiOf(buyer)) patch = merge(patch, { players: { [buyer]: { upi } } });
     $("nbMsg").textContent = ""; $("nbCost").value = ""; $("nbBuyer").value = "";
-    patchSettings(patch);
+    if (upi && upi !== upiOf(buyer)) patchPlayers({ [buyer]: { upi } });
+    patchSettings(setBox({ buyer, cost }));
     toast(`Box ${box()} saved. ${nameOf(buyer)} bought it.`);
   });
   function saveEdit(g) {
@@ -795,10 +809,10 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     e.preventDefault();
     const n = $("newName").value.trim().slice(0, 30); if (!n) return;
     if (players().some(p => p.name.toLowerCase() === n.toLowerCase())) { $("newName").select(); return; }
-    const id = uid();
-    let patch = { players: { [id]: { name: n, order: Date.now() } } };
-    if (!boxInfo(box()).buyer && !players().length) patch = merge(patch, setBox({ buyer: id }));
-    $("newName").value = ""; patchSettings(patch); $("newName").focus();
+    const id = uid(), first = !players().length;
+    $("newName").value = ""; patchPlayers({ [id]: { name: n, order: Date.now() } });
+    if (!boxInfo(box()).buyer && first) patchSettings(setBox({ buyer: id }));
+    $("newName").focus();
   });
   $("logBtn").addEventListener("click", logGame);
   $("buyer").addEventListener("change", e => patchSettings(setBox({ buyer: e.target.value })));
@@ -808,7 +822,7 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     const id = boxInfo(box()).buyer, v = $("upi").value.trim();
     if (!id || (v && !validUpi(v))) { render(); $("upi").focus(); return; }
     upiDirty = false; upiSaved = true; $("upi").blur();
-    patchSettings({ players: { [id]: { upi: v } } });
+    patchPlayers({ [id]: { upi: v } });
     $("upiSave").textContent = "Saved ✓"; setTimeout(() => { $("upiSave").textContent = "Save"; }, 2000);
   });
   let ct; $("cost").addEventListener("input", e => { const v = Math.max(0, Number(e.target.value) || 0); clearTimeout(ct); ct = setTimeout(() => patchSettings(setBox({ cost: v })), 600); });
@@ -871,6 +885,11 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     const db = await window.__shuttleDb;
     if (!db) { status("Not connected"); $("banner").textContent = "This copy isn't connected to the shared database yet, so changes stay on this phone only."; $("banner").hidden = false; return; }
     settingsRef = db.doc(SETTINGS); gamesCol = db.collection("games"); paysCol = db.collection("payments");
+    rosterRef = db.doc("club/roster");
+    rosterRef.onSnapshot(snap => {
+      rosterLive = snap.exists; roster = snap.exists && isObj((snap.data() || {}).players) ? snap.data().players : {};
+      render();
+    }, () => { rosterLive = false; render(); });
     const timer = setTimeout(() => status("Can't reach shared data yet"), 10000);
     settingsRef.onSnapshot(snap => {
       if (!snap.metadata.fromCache) clearTimeout(timer);
