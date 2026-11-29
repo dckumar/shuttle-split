@@ -90,6 +90,12 @@ button.danger { color: var(--warn); background: transparent; border-color: var(-
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums }
 th, td { text-align: left; padding: 9px 4px; border-bottom: 1px solid var(--line); vertical-align: middle }
 th { font-size: .74rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600 }
+.sorth { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; -webkit-tap-highlight-color: transparent }
+.sorth .arr { font-size: .7rem; opacity: .45 }
+.sorth.on { color: var(--fg) }
+.sorth.on .arr { opacity: 1 }
+.sorth:focus-visible { outline: 2px solid var(--court); outline-offset: 2px; border-radius: 4px }
+th.num .sorth { justify-content: flex-end }
 td.num, th.num { text-align: right }
 td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text-align: right }
 .qty { display: inline-flex; align-items: center; gap: 6px }
@@ -368,6 +374,8 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
   const paysOf = b => payDocs.filter(p => (Number(p.box) || 1) === b);
   const adjOf = b => (isObj(raw.adj) && isObj(raw.adj[b])) ? raw.adj[b] : {};
   const nameOf = id => { const v = allPlayers()[id]; return v && v.name ? v.name : "Removed player"; };
+  let countSort = { k: "name", dir: 1 };
+  try { const cs = JSON.parse(localStorage.getItem("countSort") || "null"); if (cs && ["name", "q", "owes"].includes(cs.k) && (cs.dir === 1 || cs.dir === -1)) countSort = cs; } catch (e) {}
   const byName = (a, b) => a.localeCompare(b, undefined, { sensitivity: "base" });
   const namesOf = ids => ids.map(nameOf).sort(byName).join(", ");
   const money = v => (raw.cur || "") + r2(v).toLocaleString(undefined, { minimumFractionDigits: r2(v) % 1 ? 2 : 0, maximumFractionDigits: 2 });
@@ -610,7 +618,19 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     if (!ps.length) cw.append(el("p", { class: "empty", text: "No players yet." }));
     else {
       const tb = el("tbody");
-      ps.forEach(p => { const r = c.rows.find(x => x.id === p.id) || { q: 0, owes: 0 };
+      const rowOf = p => c.rows.find(x => x.id === p.id) || { q: 0, owes: 0 };
+      const val = p => countSort.k === "q" ? rowOf(p).q : countSort.k === "owes" ? (p.id === c.buyer ? -1 : rowOf(p).owes) : 0;
+      const sorted = ps.slice().sort((a, b) => (countSort.k === "name" ? byName(a.name, b.name) : (val(a) - val(b)) || byName(a.name, b.name) * countSort.dir) * countSort.dir);
+      const sortTh = (k, label, cls) => {
+        const on = countSort.k === k;
+        return el("th", Object.assign({ "aria-sort": on ? (countSort.dir > 0 ? "ascending" : "descending") : "none" }, cls ? { class: cls } : {}),
+          el("button", { type: "button", class: "sorth" + (on ? " on" : ""), onclick: () => {
+            countSort = on ? { k, dir: -countSort.dir } : { k, dir: k === "name" ? 1 : -1 };
+            try { localStorage.setItem("countSort", JSON.stringify(countSort)); } catch (e) {}
+            render();
+          } }, [label, el("span", { class: "arr", "aria-hidden": "true", text: on ? (countSort.dir > 0 ? "▲" : "▼") : "↕" })]));
+      };
+      sorted.forEach(p => { const r = c.rows.find(x => x.id === p.id) || { q: 0, owes: 0 };
         tb.append(el("tr", {}, [
           el("td", { text: p.name + (p.id === c.buyer ? " (buyer)" : "") }),
           el("td", { class: "num" }, el("span", { class: "qty" }, [
@@ -621,7 +641,7 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
           el("td", { class: "big", text: p.id === c.buyer ? "—" : (c.per ? money(r.owes) : "–") })
         ])); });
       cw.append(el("div", { style: "overflow-x:auto" }, el("table", {}, [
-        el("thead", {}, el("tr", {}, [el("th", { text: "Player" }), el("th", { class: "num", text: "Shuttles" }), el("th", { class: "num", text: "Owes" })])), tb])));
+        el("thead", {}, el("tr", {}, [sortTh("name", "Player"), sortTh("q", "Shuttles", "num"), sortTh("owes", "Owes", "num")])), tb])));
     }
 
     const gl = $("games"); gl.replaceChildren();
