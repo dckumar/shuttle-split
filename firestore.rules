@@ -7,5 +7,9 @@ service cloud.firestore {
       allow create, update: if request.resource.data.p is list && request.resource.data.p.size() == 4; }
     match /payments/{id} { allow read, delete: if true;
       allow create, update: if request.resource.data.amount is number && request.resource.data.amount > 0; }
+    match /club/{id} { allow read: if true; allow write: if id == "roster"; }
+    // Audit log for every 3apes.club app: anyone can add an entry, nobody can change or delete one.
+    match /audit/{id} { allow read: if true; allow update, delete: if false;
+      allow create: if request.resource.data.app is string && request.resource.data.at is number && request.resource.data.text is string; }
   }
 }

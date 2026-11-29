@@ -312,6 +312,14 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
       <p class="hint">When this box runs out, start a new one. Shuttles go back to zero for everyone. Unpaid amounts from this box stay on the dashboard until they are paid.</p>
       <div id="resetWrap"></div>
     </section>
+    <section aria-labelledby="h-audit">
+      <h2 id="h-audit">History</h2>
+      <p class="hint">Every change made in the app, newest first. Nothing here can be edited or deleted.</p>
+      <label for="auditWho">Who is using this phone?
+        <select id="auditWho"></select>
+      </label>
+      <ul class="list" id="auditList"></ul>
+    </section>
     <section aria-labelledby="h-backup">
       <h2 id="h-backup">Backup</h2>
       <p class="hint">Save everything (players, boxes, shuttles, payments) to a file, or load a backup file. Loading adds the file's shuttles and payments and replaces the box and player settings.</p>
@@ -449,6 +457,19 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
       else { await settingsRef.set(raw); settingsExists = true; }
     });
   }
+  /* ---------- audit log (shared collection "audit" for all 3apes.club apps) ---------- */
+  let auditCol = null, auditDocs = [], auditErr = "";
+  const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const deviceId = lsGet("deviceId") || (() => { const d = uid(); lsSet("deviceId", d); return d; })();
+  const deviceLabel = (() => { const u = navigator.userAgent; return /iPhone/.test(u) ? "iPhone" : /iPad/.test(u) ? "iPad" : /Android/.test(u) ? "Android" : /Mac/.test(u) ? "Mac" : /Windows/.test(u) ? "Windows" : "Browser"; })();
+  function audit(action, text, data) {
+    const whoId = lsGet("auditWho") || "", e = { app: "shuttle", action, text, at: Date.now(),
+      by: whoId ? nameOf(whoId) : "", byId: whoId, device: deviceLabel, deviceId };
+    if (data !== undefined) e.data = JSON.parse(JSON.stringify(data));
+    if (auditCol) auditCol.doc(uid()).set(e);
+  }
+  const q4 = n => fmtQ(Math.abs(n) / 4);
   const setBox = (fields) => { const cur = boxInfo(box()); const nb = { ...cur, ...fields };
     const patch = { boxes: { [box()]: nb } }; if ("cost" in fields) patch.boxCost = nb.cost; if ("buyer" in fields) patch.buyer = nb.buyer; return patch; };
 
@@ -467,12 +488,30 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     for (let i = 0; i < Math.max(10, used); i++) target.append(el("span", { class: "tube" + (i < used ? " used" : ""), title: i < used ? "Used" : "Unused" }));
   }
 
+  const APP_NAMES = { shuttle: "Shuttle", canteen: "Canteen" };
+  function renderAudit() {
+    const w = $("auditWho"), me = lsGet("auditWho") || "";
+    if (document.activeElement !== w) w.replaceChildren(el("option", { value: "", text: "Not set" }),
+      ...players().map(p => Object.assign(el("option", { value: p.id, text: p.name }), { selected: p.id === me })));
+    const ul = $("auditList"); ul.replaceChildren();
+    if (!auditCol) { ul.append(el("li", {}, el("span", { class: "empty", text: "History is kept in the shared database, which this copy isn't connected to." }))); return; }
+    if (auditErr) { ul.append(el("li", {}, el("span", { class: "empty", text: auditErr }))); return; }
+    if (!auditDocs.length) { ul.append(el("li", {}, el("span", { class: "empty", text: "No changes recorded yet." }))); return; }
+    auditDocs.slice(0, showAudit).forEach(a => ul.append(el("li", {}, el("span", { class: "who" }, [
+      String(a.text || a.action || ""),
+      el("small", { text: [when(Number(a.at) || 0), APP_NAMES[a.app] || a.app, a.by || null, a.device || null].filter(Boolean).join(" · ") })
+    ]))));
+    if (auditDocs.length > showAudit) ul.append(el("li", {}, el("button", { type: "button", class: "ghost", text: "Show more", onclick: () => { showAudit += 50; renderAudit(); } })));
+  }
+  let showAudit = 30;
+  $("auditWho").addEventListener("change", e => { lsSet("auditWho", e.target.value); });
   function render() {
     const c = calc(box()), ps = players();
     renderDashboard(c, ps);
     renderLog(c, ps);
     renderPayments(c);
     renderSetup(c, ps);
+    renderAudit();
   }
 
   /* Shuttle tube: 10 shuttles nested in a tube, cork to the left. Used ones are filled and numbered. */
@@ -758,6 +797,7 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
       el("span", { text: `Start box ${c.b + 1} for everyone?` }),
       el("button", { class: "danger", type: "button", text: "Yes, start new box", onclick: () => {
         confirmReset = false; const nb = c.b + 1;
+        audit("box.start", `Started box ${nb} by hand (box ${c.b} had ${c.used} shuttles)`, { box: c.b, next: nb });
         patchSettings({ box: nb, boxes: { [c.b]: { cost: c.cost, buyer: c.buyer }, [nb]: { cost: c.cost, buyer: "" } }, buyer: "" });
         location.hash = "#setup";
       } }),
@@ -769,6 +809,7 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
   /* ---------- actions ---------- */
   function adjust(id, d, cur) {
     if (d < 0 && cur <= 0) return;
+    audit("count.adjust", `${d > 0 ? "Added" : "Removed"} ¼ shuttle ${d > 0 ? "to" : "from"} ${nameOf(id)} in box ${box()}`, { player: id, box: box(), delta: d });
     patchSettings({ adj: { [box()]: { [id]: (Number(adjOf(box())[id]) || 0) + d } } });
   }
   function togglePick(id) {
@@ -777,6 +818,7 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
   }
   function removePlayer(id) {
     const v = allPlayers()[id] || {};
+    audit("player.remove", `Removed player ${v.name || id}`, { player: id });
     patchPlayers({ [id]: { name: v.name || "", order: v.order || 0, removed: true } });
     if (boxInfo(box()).buyer === id) patchSettings(setBox({ buyer: "" }));
   }
@@ -793,15 +835,17 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     const g = { id: uid(), p: picked.slice(), at: Date.now(), box: b };
     picked = [];
     gameDocs = gameDocs.concat(g); saveLocal();
+    audit("shuttle.log", `Logged shuttle ${gamesOf(b).length} of box ${b}: ${namesOf(g.p)}`, { id: g.id, box: b, p: g.p });
     if (gamesCol) queue(() => gamesCol.doc(g.id).set({ p: g.p, at: g.at, box: g.box }));
     if (gamesOf(b).length >= 10) {
       // Box used up: keep its price and buyer, and open the next box with no buyer yet.
       const { cost, buyer } = boxInfo(b), nb = b + 1;
+      audit("box.finish", `Box ${b} finished with 10 shuttles. Box ${nb} opened.`, { box: b, next: nb });
       patchSettings({ box: nb, boxes: { [b]: { cost, buyer }, [nb]: { cost, buyer: "" } }, buyer: "" });
       location.hash = "#dashboard";
       toast(`Box ${b} is finished. Everyone can settle up now, and box ${nb} needs a buyer.`, () => {
         undoGame(g.id);
-        if (box() === nb && !boxInfo(nb).buyer) patchSettings({ box: b, buyer, boxCost: cost });
+        if (box() === nb && !boxInfo(nb).buyer) { audit("box.reopen", `Undo: went back to box ${b}`, { box: b }); patchSettings({ box: b, buyer, boxCost: cost }); }
       });
     } else render();
   }
@@ -813,27 +857,34 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     if (!cost) { $("nbMsg").textContent = "Enter the price of the box."; return; }
     if (upi && !validUpi(upi)) { $("nbMsg").textContent = "That UPI ID doesn't look right. It should look like 9876543210@okaxis, or leave it empty."; return; }
     $("nbMsg").textContent = ""; $("nbCost").value = ""; $("nbBuyer").value = "";
-    if (upi && upi !== upiOf(buyer)) patchPlayers({ [buyer]: { upi } });
+    if (upi && upi !== upiOf(buyer)) { audit("player.upi", `UPI ID for ${nameOf(buyer)}: ${upiOf(buyer) || "none"} → ${upi}`, { player: buyer, before: upiOf(buyer), after: upi }); patchPlayers({ [buyer]: { upi } }); }
+    audit("box.buyer", `Box ${box()} bought by ${nameOf(buyer)} for ${money(cost)}`, { box: box(), buyer, cost });
     patchSettings(setBox({ buyer, cost }));
     toast(`Box ${box()} saved. ${nameOf(buyer)} bought it.`);
   });
   function saveEdit(g) {
     if (editPick.length !== 4) return;
     const p = editPick.slice(); editId = null; editPick = [];
+    audit("shuttle.edit", `Edited shuttle in box ${Number(g.box) || 1}: ${namesOf(g.p)} → ${namesOf(p)}`, { id: g.id, box: Number(g.box) || 1, before: g.p, after: p });
     gameDocs = gameDocs.map(x => x.id === g.id ? { ...x, p } : x); saveLocal(); render();
     if (gamesCol) queue(() => gamesCol.doc(g.id).set({ p, at: g.at, box: Number(g.box) || 1 }));
     toast(`Shuttle updated: ${namesOf(p)}`);
   }
   function undoGame(id) {
+    const g = gameDocs.find(x => x.id === id);
+    if (g) audit("shuttle.delete", `Deleted shuttle in box ${Number(g.box) || 1}: ${namesOf(g.p)}`, { id, box: Number(g.box) || 1, p: g.p, at: g.at });
     gameDocs = gameDocs.filter(g => g.id !== id); saveLocal(); render();
     if (gamesCol) queue(() => gamesCol.doc(id).delete());
   }
   function recordPay(player, amount, b) {
     const p = { id: uid(), player, amount: r2(amount), at: Date.now(), box: b };
     payDocs = payDocs.concat(p); saveLocal(); render();
+    audit("payment.add", `${nameOf(player)} paid ${money(p.amount)} for box ${b}`, { id: p.id, player, amount: p.amount, box: b });
     if (paysCol) queue(() => paysCol.doc(p.id).set({ player: p.player, amount: p.amount, at: p.at, box: p.box }));
   }
   function undoPay(id) {
+    const x = payDocs.find(p => p.id === id);
+    if (x) audit("payment.undo", `Undid payment of ${money(x.amount)} from ${nameOf(x.player)} for box ${x.box}`, { id, player: x.player, amount: x.amount, box: x.box });
     payDocs = payDocs.filter(p => p.id !== id); saveLocal(); render();
     if (paysCol) queue(() => paysCol.doc(id).delete());
   }
@@ -843,23 +894,27 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     const n = $("newName").value.trim().slice(0, 30); if (!n) return;
     if (players().some(p => p.name.toLowerCase() === n.toLowerCase())) { $("newName").select(); return; }
     const id = uid(), first = !players().length;
+    audit("player.add", `Added player ${n}`, { player: id, name: n });
     $("newName").value = ""; patchPlayers({ [id]: { name: n, order: Date.now() } });
     if (!boxInfo(box()).buyer && first) patchSettings(setBox({ buyer: id }));
     $("newName").focus();
   });
   $("logBtn").addEventListener("click", logGame);
-  $("buyer").addEventListener("change", e => patchSettings(setBox({ buyer: e.target.value })));
+  $("buyer").addEventListener("change", e => { const was = boxInfo(box()).buyer;
+    audit("box.buyer", `Buyer of box ${box()}: ${was ? nameOf(was) : "none"} → ${e.target.value ? nameOf(e.target.value) : "none"}`, { box: box(), before: was, after: e.target.value });
+    patchSettings(setBox({ buyer: e.target.value })); });
   $("upi").addEventListener("input", () => { upiDirty = true; upiSaved = false; render(); });
   $("upiForm").addEventListener("submit", e => {
     e.preventDefault();
     const id = boxInfo(box()).buyer, v = $("upi").value.trim();
     if (!id || (v && !validUpi(v))) { render(); $("upi").focus(); return; }
     upiDirty = false; upiSaved = true; $("upi").blur();
+    audit("player.upi", `UPI ID for ${nameOf(id)}: ${upiOf(id) || "none"} → ${v || "none"}`, { player: id, before: upiOf(id), after: v });
     patchPlayers({ [id]: { upi: v } });
     $("upiSave").textContent = "Saved ✓"; setTimeout(() => { $("upiSave").textContent = "Save"; }, 2000);
   });
-  let ct; $("cost").addEventListener("input", e => { const v = Math.max(0, Number(e.target.value) || 0); clearTimeout(ct); ct = setTimeout(() => patchSettings(setBox({ cost: v })), 600); });
-  let cu; $("cur").addEventListener("input", e => { const v = e.target.value.slice(0, 4); clearTimeout(cu); cu = setTimeout(() => patchSettings({ cur: v }), 600); });
+  let ct; $("cost").addEventListener("input", e => { const v = Math.max(0, Number(e.target.value) || 0); clearTimeout(ct); ct = setTimeout(() => { const was = boxInfo(box()).cost; if (was === v) return; audit("box.cost", `Price of box ${box()}: ${money(was)} → ${money(v)}`, { box: box(), before: was, after: v }); patchSettings(setBox({ cost: v })); }, 600); });
+  let cu; $("cur").addEventListener("input", e => { const v = e.target.value.slice(0, 4); clearTimeout(cu); cu = setTimeout(() => { if (raw.cur === v) return; audit("settings.currency", `Currency: ${raw.cur || "none"} → ${v || "none"}`, { before: raw.cur, after: v }); patchSettings({ cur: v }); }, 600); });
   $("copyBtn").addEventListener("click", () => {
     const btn = $("copyBtn"), pre = $("remindText");
     navigator.clipboard.writeText(pre.textContent).then(() => { btn.textContent = "Copied"; setTimeout(() => btn.textContent = "Copy for WhatsApp", 1500); })
@@ -895,6 +950,7 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
           for (const p of ps) await paysCol.doc(p.id).set({ player: p.player, amount: Number(p.amount), at: Number(p.at) || Date.now(), box: Number(p.box) || 1 });
         });
       }
+      audit("backup.load", `Loaded a backup file: ${players().length} players, ${gs.length} shuttles, ${ps.length} payments`, { games: gs.length, payments: ps.length });
       $("backupMsg").textContent = `Loaded ${players().length} players, ${gs.length} shuttles and ${ps.length} payments.`;
     } catch (err) { $("backupMsg").textContent = "That file couldn't be loaded. Pick a Shuttle Split backup file (.json)."; }
   });
@@ -918,6 +974,9 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     const db = await window.__shuttleDb;
     if (!db) { status("Not connected"); $("banner").textContent = "This copy isn't connected to the shared database yet, so changes stay on this phone only."; $("banner").hidden = false; return; }
     settingsRef = db.doc(SETTINGS); gamesCol = db.collection("games"); paysCol = db.collection("payments");
+    auditCol = db.collection("audit");
+    if (auditCol.recent) auditCol.recent("at", 200, s => { auditDocs = s.docs.map(d => ({ id: d.id, ...d.data() })); auditErr = ""; renderAudit(); },
+      e => { auditErr = e && e.code === "permission-denied" ? "History isn't switched on in the database yet." : "Couldn't load history."; renderAudit(); });
     rosterRef = db.doc("club/roster");
     rosterRef.onSnapshot(snap => {
       rosterLive = snap.exists; roster = snap.exists && isObj((snap.data() || {}).players) ? snap.data().players : {};

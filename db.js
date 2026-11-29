@@ -32,6 +32,9 @@ async function connect() {
       doc: id => wrapDoc(F.doc(fs, path, id)),
       onSnapshot: (next, err) => F.onSnapshot(F.collection(fs, path), { includeMetadataChanges: true },
         s => next({ docs: s.docs.map(wrapSnap), metadata: s.metadata }), err),
+      // newest n docs by a field, for long append-only lists like the audit log
+      recent: (field, n, next, err) => F.onSnapshot(F.query(F.collection(fs, path), F.orderBy(field, "desc"), F.limit(n)),
+        s => next({ docs: s.docs.map(wrapSnap), metadata: s.metadata }), err),
     }),
   };
 }
