@@ -126,6 +126,15 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
 .toast button { background: transparent; color: var(--court-ink); border-color: var(--court-ink); flex-shrink: 0 }
 .slot-empty .who { color: var(--muted) }
 .slot-empty .n { opacity: .55 }
+.tubewrap svg { display: block; width: 100%; height: auto; overflow: visible }
+.tubewrap .slot { cursor: pointer; outline: none }
+.tubewrap .slot:focus-visible .hit { stroke: var(--court); stroke-width: 2.5 }
+.slotinfo { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); min-height: 64px }
+.slotinfo .big { font-family: var(--display); font-weight: 700; font-size: 1.9rem; color: var(--gold-ink); line-height: 1; min-width: 2.2ch; text-align: center }
+.slotinfo .txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere }
+.slotinfo small { color: var(--muted) }
+.slotlist summary { cursor: pointer; color: var(--muted); font-size: .9rem; font-weight: 600 }
+.slotlist[open] summary { margin-bottom: 4px }
 .banner { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--part-bg); color: var(--fg); border: 1px solid var(--cork); font-size: .92rem }
 .confirm { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
 @media (max-width: 380px) { .grid2 { grid-template-columns: 1fr } nav a { font-size: .8rem } }
@@ -185,9 +194,15 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
         <div class="tile due"><span>Still owed</span><b id="dDue">–</b></div>
       </div>
       <div class="bar" aria-hidden="true"><i id="dBar" style="width:0"></i></div>
-      <div class="box" id="dBox" aria-label="Shuttles used from the box"></div>
       <p class="stat" id="dBoxStat"></p>
       <a class="primary" href="#log">Log a shuttle</a>
+    </section>
+
+    <section aria-labelledby="h-recent">
+      <div class="boxhead"><h2 id="h-recent">Current open box</h2><strong id="dOpenLabel"></strong></div>
+      <div class="tubewrap" id="tube"></div>
+      <div class="slotinfo" id="slotInfo" aria-live="polite"></div>
+      <details class="slotlist"><summary>List all 10</summary><ul class="list" id="dRecent"></ul></details>
     </section>
 
     <section aria-labelledby="h-owe">
@@ -197,10 +212,7 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     </section>
 
 
-    <section aria-labelledby="h-recent">
-      <div class="boxhead"><h2 id="h-recent">Current open box</h2><strong id="dOpenLabel"></strong></div>
-      <ul class="list" id="dRecent"></ul>
-    </section>
+
   </div>
 
   <!-- LOG -->
@@ -304,6 +316,7 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
   let raw = { boxCost: 0, buyer: "", cur: "₹", box: 1, boxes: {}, players: {}, adj: {} };
   let gameDocs = [];   // [{id, p, at, box}]
   let payDocs = [];    // [{id, player, amount, at, box}]
+  let selSlot = null, tubeKey = "";
   let picked = [], confirmReset = false, upiDirty = false, upiSaved = false;
   let settingsRef = null, gamesCol = null, paysCol = null, settingsExists = false, writing = Promise.resolve();
   const VIEWS = ["dashboard", "log", "payments", "setup"];
@@ -424,6 +437,54 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     renderSetup(c, ps);
   }
 
+  /* Shuttle tube: 10 shuttles nested in a tube, cork to the left. Used ones are filled and numbered. */
+  const SVGNS = "http://www.w3.org/2000/svg";
+  function sv(tag, attrs = {}, kids = []) { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); kids.forEach(k => k && e.append(k)); return e; }
+  function renderTube(gs, b) {
+    const n = Math.max(10, gs.length), W = 360, H = 132, x0 = 46, x1 = W - 14, step = (W - 36 - x0 - 6) / (n + 0.55), cy = 74;
+    const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, role: "group", "aria-label": `Box ${b}: ${gs.length} of 10 shuttles used` });
+    // tube body
+    svg.append(sv("rect", { x: 30, y: 34, width: W - 40, height: 80, rx: 40, fill: "var(--panel)", stroke: "var(--court)", "stroke-width": 3 }));
+    svg.append(sv("path", { d: `M ${52} 44 H ${W - 40}`, stroke: "var(--line)", "stroke-width": 4, "stroke-linecap": "round", fill: "none" }));
+    // cap with box number
+    svg.append(sv("rect", { x: 6, y: 30, width: 40, height: 88, rx: 12, fill: "var(--court)" }));
+    const capT = sv("text", { x: 26, y: 70, "text-anchor": "middle", fill: "var(--cork)", "font-family": "Inter, system-ui, sans-serif", "font-size": 10, "font-weight": 700, "letter-spacing": 1 }); capT.textContent = "BOX"; svg.append(capT);
+    const capN = sv("text", { x: 26, y: 96, "text-anchor": "middle", fill: "#fff", "font-family": "Fraunces, Georgia, serif", "font-size": 24, "font-weight": 700 }); capN.textContent = b; svg.append(capN);
+    for (let i = 0; i < n; i++) {
+      const g = gs[i], used = !!g, x = x0 + 6 + i * step, w = step * 1.55;
+      const corkR = Math.min(9, step * 0.42), skirtX = x + corkR * 1.2;
+      const sel = selSlot === i;
+      const grp = sv("g", { class: "slot", tabindex: 0, role: "button", "aria-pressed": String(sel),
+        "aria-label": used ? `Shuttle ${i + 1}: ${g.p.map(nameOf).join(", ")}` : `Shuttle ${i + 1}: not used yet` });
+      const lift = sel ? -8 : 0;
+      const t = sv("g", { transform: `translate(0 ${lift})` });
+      // feather skirt (opens to the right), nested shuttles overlap like a real tube
+      t.append(sv("path", { d: `M ${skirtX} ${cy - corkR * 0.9} L ${x + w} ${cy - 30} L ${x + w} ${cy + 30} L ${skirtX} ${cy + corkR * 0.9} Z`,
+        fill: used ? "#ffffff" : "transparent", stroke: used ? "var(--court)" : "var(--line)", "stroke-width": used ? 1.4 : 1.2, "stroke-dasharray": used ? "" : "3 3", "fill-opacity": used ? 0.96 : 0 }));
+      if (used) [-.5, 0, .5].forEach(f => t.append(sv("path", { d: `M ${skirtX + 2} ${cy + f * corkR} L ${x + w} ${cy + f * 50}`, stroke: "var(--court)", "stroke-width": .8, opacity: .45 })));
+      // cork
+      t.append(sv("circle", { cx: x + corkR, cy, r: corkR, fill: used ? "var(--cork)" : "transparent", stroke: used ? "var(--cork)" : "var(--line)", "stroke-width": 1.4, "stroke-dasharray": used ? "" : "2 2" }));
+      // number badge above
+      const num = sv("text", { x: x + corkR, y: 24, "text-anchor": "middle", "font-family": "Fraunces, Georgia, serif", "font-weight": 700, "font-size": 13, fill: used ? "var(--gold-ink)" : "var(--muted)", opacity: used ? 1 : .5 });
+      num.textContent = i + 1; t.append(num);
+      if (sel) t.append(sv("circle", { cx: x + corkR, cy: 127, r: 3.5, fill: "var(--court)" }));
+      grp.append(t);
+      grp.append(sv("rect", { class: "hit", x: x - 2, y: 8, width: step, height: 118, fill: "transparent", rx: 6 }));
+      const pick = () => { selSlot = i; render(); const el2 = $("tube").querySelectorAll(".slot")[i]; el2 && el2.focus({ preventScroll: true }); };
+      grp.addEventListener("click", pick);
+      grp.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); }
+        if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); selSlot = Math.max(0, Math.min(n - 1, i + (e.key === "ArrowRight" ? 1 : -1))); render(); $("tube").querySelectorAll(".slot")[selSlot].focus(); } });
+      svg.append(grp);
+    }
+    $("tube").replaceChildren(svg);
+    const info = $("slotInfo"); info.replaceChildren();
+    const i = selSlot, g = gs[i];
+    info.append(el("span", { class: "big", text: String(i + 1) }));
+    info.append(el("span", { class: "txt" }, g
+      ? [el("strong", { text: g.p.map(nameOf).join(", ") }), el("small", { text: `Shuttle ${i + 1} · ${when(g.at)} · tap another shuttle to see who played` })]
+      : [el("strong", { text: "Not used yet" }), el("small", { text: `${10 - gs.length > 0 ? 10 - gs.length : 0} shuttles left in box ${b}. Log a game to use the next one.` })]));
+  }
+
   function renderDashboard(c, ps) {
     const buyerName = c.buyer ? nameOf(c.buyer) : null;
     $("dBoxLabel").textContent = `Box ${c.b}` + (buyerName ? ` · bought by ${buyerName}` : "");
@@ -431,7 +492,6 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     $("dPaid").textContent = c.per ? money(c.got) : "–";
     $("dDue").textContent = c.per ? money(c.due) : "–";
     $("dBar").style.width = c.total > 0 ? Math.min(100, c.got / c.total * 100) + "%" : "0";
-    tubes($("dBox"), c.used);
     $("dBoxStat").textContent = `${c.used} of 10 shuttles used` + (c.used < 10 ? `, ${10 - c.used} left.` : c.used === 10 ? ". Box finished." : ". More than one box; start a new box in Setup.");
 
     const ow = $("dOwe"); ow.replaceChildren();
@@ -482,7 +542,9 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
 
     const rc = $("dRecent"); rc.replaceChildren();
     const gs = gamesOf(c.b);
-    $("dOpenLabel").textContent = `Box ${c.b} · ${gs.length} of 10 used`;
+    $("dOpenLabel").textContent = `${gs.length} of 10 used`;
+    if (selSlot == null || selSlot >= Math.max(10, gs.length) || tubeKey !== c.b + ":" + gs.length) { selSlot = gs.length ? gs.length - 1 : 0; tubeKey = c.b + ":" + gs.length; }
+    renderTube(gs, c.b);
     for (let i = 0; i < Math.max(10, gs.length); i++) {
       const g = gs[i];
       rc.append(el("li", { class: g ? "" : "slot-empty" }, [
