@@ -227,9 +227,11 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
         </label>
       </div>
       <div class="upiwrap" id="upiWrap" hidden>
-        <label for="upi" id="upiLabel">Buyer's UPI ID for Google Pay
+        <label for="upi" id="upiLabel">Buyer's UPI ID for Google Pay</label>
+        <form class="addp" id="upiForm">
           <input id="upi" type="text" inputmode="email" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="e.g. 9876543210@okaxis">
-        </label>
+          <button class="primary" type="submit" id="upiSave">Save</button>
+        </form>
         <p class="hint" id="upiHint"></p>
       </div>
       <label for="cur">Currency symbol
@@ -273,7 +275,7 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
   let raw = { boxCost: 0, buyer: "", cur: "₹", box: 1, boxes: {}, players: {}, adj: {} };
   let gameDocs = [];   // [{id, p, at, box}]
   let payDocs = [];    // [{id, player, amount, at, box}]
-  let picked = [], confirmReset = false;
+  let picked = [], confirmReset = false, upiDirty = false, upiSaved = false;
   let settingsRef = null, gamesCol = null, paysCol = null, settingsExists = false, writing = Promise.resolve();
   const VIEWS = ["dashboard", "log", "payments", "setup"];
 
@@ -528,10 +530,10 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     $("upiWrap").hidden = !c.buyer;
     if (c.buyer) {
       $("upiLabel").firstChild.textContent = `${nameOf(c.buyer)}'s UPI ID for Google Pay`;
-      if (document.activeElement !== $("upi")) $("upi").value = upiOf(c.buyer);
+      if (document.activeElement !== $("upi") && !upiDirty) $("upi").value = upiOf(c.buyer);
       const v = $("upi").value.trim();
-      $("upiHint").textContent = !v ? "Find it in Google Pay: tap your photo, then look under your name for the UPI ID. It looks like 9876543210@okaxis. A phone number on its own won't work."
-        : validUpi(v) ? "Pay buttons will open Google Pay with this UPI ID and the amount filled in."
+      $("upiHint").textContent = upiSaved && v === upiOf(c.buyer) ? "Saved. Pay buttons now open Google Pay with this UPI ID." : !v ? "Find it in Google Pay: tap your photo, then look under your name for the UPI ID. It looks like 9876543210@okaxis. A phone number on its own won't work."
+        : validUpi(v) ? (v === upiOf(c.buyer) ? "Pay buttons open Google Pay with this UPI ID and the amount filled in." : "Tap Save to use this UPI ID.")
         : /^\+?\d[\d\s-]{8,}$/.test(v) ? "That's a phone number. Google Pay needs the full UPI ID, for example 9876543210@okaxis."
         : "That doesn't look like a UPI ID. It should look like name@bank, for example 9876543210@okaxis.";
     }
@@ -602,9 +604,14 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
   });
   $("logBtn").addEventListener("click", logGame);
   $("buyer").addEventListener("change", e => patchSettings(setBox({ buyer: e.target.value })));
-  let ut; $("upi").addEventListener("input", e => {
-    const id = boxInfo(box()).buyer, v = e.target.value.trim(); render(); clearTimeout(ut);
-    if (id && (!v || validUpi(v))) ut = setTimeout(() => patchSettings({ players: { [id]: { upi: v } } }), 700);
+  $("upi").addEventListener("input", () => { upiDirty = true; upiSaved = false; render(); });
+  $("upiForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const id = boxInfo(box()).buyer, v = $("upi").value.trim();
+    if (!id || (v && !validUpi(v))) { render(); $("upi").focus(); return; }
+    upiDirty = false; upiSaved = true; $("upi").blur();
+    patchSettings({ players: { [id]: { upi: v } } });
+    $("upiSave").textContent = "Saved ✓"; setTimeout(() => { $("upiSave").textContent = "Save"; }, 2000);
   });
   let ct; $("cost").addEventListener("input", e => { const v = Math.max(0, Number(e.target.value) || 0); clearTimeout(ct); ct = setTimeout(() => patchSettings(setBox({ cost: v })), 600); });
   let cu; $("cur").addEventListener("input", e => { const v = e.target.value.slice(0, 4); clearTimeout(cu); cu = setTimeout(() => patchSettings({ cur: v }), 600); });
