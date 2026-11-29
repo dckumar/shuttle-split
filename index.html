@@ -124,6 +124,8 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
 .nbform { display: flex; flex-direction: column; gap: 12px }
 .toast { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 12px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); background: var(--court); color: var(--court-ink); display: flex; gap: 12px; align-items: center; justify-content: space-between; font-weight: 500 }
 .toast button { background: transparent; color: var(--court-ink); border-color: var(--court-ink); flex-shrink: 0 }
+.slot-empty .who { color: var(--muted) }
+.slot-empty .n { opacity: .55 }
 .banner { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--part-bg); color: var(--fg); border: 1px solid var(--cork); font-size: .92rem }
 .confirm { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
 @media (max-width: 380px) { .grid2 { grid-template-columns: 1fr } nav a { font-size: .8rem } }
@@ -196,7 +198,7 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
 
 
     <section aria-labelledby="h-recent">
-      <h2 id="h-recent">Recent shuttles</h2>
+      <div class="boxhead"><h2 id="h-recent">Current open box</h2><strong id="dOpenLabel"></strong></div>
       <ul class="list" id="dRecent"></ul>
     </section>
   </div>
@@ -480,10 +482,15 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
 
     const rc = $("dRecent"); rc.replaceChildren();
     const gs = gamesOf(c.b);
-    if (!gs.length) rc.append(el("li", {}, [el("span", { class: "empty", text: "No shuttles logged in this box yet." })]));
-    gs.slice(-3).reverse().forEach((g, i) => rc.append(el("li", {}, [
-      el("span", { class: "who" }, [el("span", {}, [el("span", { class: "n", text: "#" + (gs.length - i) }), g.p.map(nameOf).join(", ")]), el("small", { text: when(g.at) })])
-    ])));
+    $("dOpenLabel").textContent = `Box ${c.b} · ${gs.length} of 10 used`;
+    for (let i = 0; i < Math.max(10, gs.length); i++) {
+      const g = gs[i];
+      rc.append(el("li", { class: g ? "" : "slot-empty" }, [
+        el("span", { class: "who" }, g
+          ? [el("span", {}, [el("span", { class: "n", text: "#" + (i + 1) }), g.p.map(nameOf).join(", ")]), el("small", { text: when(g.at) })]
+          : [el("span", {}, [el("span", { class: "n", text: "#" + (i + 1) }), "Not used yet"])])
+      ]));
+    }
   }
 
   function renderLog(c, ps) {
