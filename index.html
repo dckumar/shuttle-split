@@ -48,6 +48,7 @@ h1 { font-family: var(--display); font-weight: 700; font-size: 2.1rem; letter-sp
 .brand { display: flex; flex-direction: column; gap: 4px }
 h2 { font-family: var(--display); font-weight: 600; font-size: 1.3rem; margin: 0; color: var(--fg) }
 .sync { font-size: .8rem; color: var(--muted) }
+.mechip { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #D9D2C1; background: #fff; font: 600 14px Inter, system-ui, sans-serif; color: #1C2420; cursor: pointer }
 nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: var(--chip); border-radius: 10px; padding: 4px; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5 }
 nav a { text-align: center; padding: 9px 4px; border-radius: 7px; color: var(--muted); text-decoration: none; font-weight: 600; font-size: .88rem }
 nav a[aria-current="page"] { background: var(--panel); color: var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.12) }
@@ -157,6 +158,56 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
 @media (max-width: 380px) { .grid2 { grid-template-columns: 1fr } nav a { font-size: .8rem } }
 @media (prefers-reduced-motion: no-preference) { button, nav a { transition: background .12s, color .12s } }
 </style>
+<style>
+#apesWho{position:fixed;inset:0;z-index:9000;background:rgba(28,36,32,.55);display:flex;align-items:flex-end;justify-content:center}
+#apesWho .aw-p{box-sizing:border-box;background:#F7F4EC;color:#1C2420;width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:24px 16px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;font-family:Inter,system-ui,-apple-system,sans-serif;text-align:left}
+#apesWho h2{margin:0;font:500 26px/1.2 Fraunces,Georgia,serif;color:#1C2420}
+#apesWho p{margin:0;color:#4C5A52;font-size:15px;line-height:1.45}
+#apesWho select,#apesWho input{box-sizing:border-box;width:100%;min-height:52px;border-radius:12px;border:1px solid #D9D2C1;background:#fff;font:400 17px Inter,system-ui,sans-serif;padding:0 14px;color:#1C2420}
+#apesWho .aw-go{min-height:54px;border:0;border-radius:16px;background:#1F4D3A;color:#F7F4EC;font:600 17px Inter,system-ui,sans-serif;cursor:pointer}
+#apesWho .aw-go:disabled{opacity:.45;cursor:default}
+#apesWho .aw-row{display:flex;gap:10px}
+#apesWho .aw-add{flex:none;min-height:52px;padding:0 18px;border-radius:12px;border:1px solid #D9D2C1;background:#fff;font:600 15px Inter,system-ui,sans-serif;color:#1C2420;cursor:pointer}
+#apesWho .aw-x{min-height:48px;border:1px solid #D9D2C1;border-radius:14px;background:transparent;font:600 15px Inter,system-ui,sans-serif;color:#1C2420;cursor:pointer}
+#apesWho small{color:#4C5A52;font-size:13px}
+</style>
+<script>
+// One name per phone for every 3apes.club app. It lives in a cookie on 3apes.club,
+// so Home, Shuttle Split and Canteen all read the same pick.
+window.APES_ME = {
+  get: function () { var m = document.cookie.match(/(?:^|; )apes_me=([^;]*)/); return m ? decodeURIComponent(m[1]) : ""; },
+  set: function (id) {
+    var dom = /(^|\.)3apes\.club$/.test(location.hostname) ? "; domain=3apes.club" : "";
+    document.cookie = "apes_me=" + encodeURIComponent(id || "") + "; path=/; max-age=" + (id ? 63072000 : 0) + "; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "") + dom;
+  },
+  // people: [{id, name}] sorted. onPick(id). opts: {current, canClose, onAdd(name) -> id or "", note}
+  ask: function (people, onPick, opts) {
+    opts = opts || {};
+    var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+    var old = document.getElementById("apesWho"); if (old) old.remove();
+    var w = document.createElement("div"); w.id = "apesWho";
+    w.innerHTML = '<div class="aw-p" role="dialog" aria-modal="true" aria-labelledby="awT"><h2 id="awT">Who are you?</h2>' +
+      '<p>Pick your name once. Every 3apes.club app on this phone will use it.</p>' +
+      '<select id="awSel" aria-label="Your name"><option value="">Choose your name…</option>' +
+      people.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === opts.current ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("") + "</select>" +
+      '<button type="button" class="aw-go" id="awGo"' + (opts.current ? "" : " disabled") + ">Continue</button>" +
+      (opts.onAdd ? '<div class="aw-row"><input type="text" id="awNew" placeholder="Not listed? Type your name" maxlength="30" aria-label="Your name, if it isn\'t listed"><button type="button" class="aw-add" id="awAdd">Add</button></div>' : "") +
+      (opts.note ? "<small>" + esc(opts.note) + "</small>" : "") +
+      (opts.canClose ? '<button type="button" class="aw-x" id="awX">Cancel</button>' : "") + "</div>";
+    document.body.appendChild(w);
+    var sel = w.querySelector("#awSel"), go = w.querySelector("#awGo");
+    var done = function (id) { if (!id) return; APES_ME.set(id); w.remove(); onPick(id); };
+    sel.addEventListener("change", function () { go.disabled = !sel.value; });
+    go.addEventListener("click", function () { done(sel.value); });
+    if (opts.onAdd) w.querySelector("#awAdd").addEventListener("click", function () {
+      var n = w.querySelector("#awNew").value.trim(); if (!n) return;
+      var same = people.filter(function (p) { return p.name.trim().toLowerCase() === n.toLowerCase(); })[0];
+      done(same ? same.id : opts.onAdd(n));
+    });
+    if (opts.canClose) w.querySelector("#awX").addEventListener("click", function () { w.remove(); });
+  }
+};
+</script>
 </head>
 <body>
 <div id="splash" aria-hidden="true"><img src="icons/splash.png" alt="" width="640" height="323"><span id="splashN">3</span></div>
@@ -181,6 +232,7 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
   <header>
     <div class="brand"><a class="home" href="https://3apes.club">← 3apes.club</a><h1>Shuttle Split</h1></div>
     <span class="sync" id="sync">Loading…</span>
+    <button type="button" class="mechip" id="meChip">Pick your name</button>
   </header>
 
   <p class="banner" id="banner" hidden></p>
@@ -485,7 +537,7 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
   const deviceId = lsGet("deviceId") || (() => { const d = uid(); lsSet("deviceId", d); return d; })();
   const deviceLabel = (() => { const u = navigator.userAgent; return /iPhone/.test(u) ? "iPhone" : /iPad/.test(u) ? "iPad" : /Android/.test(u) ? "Android" : /Mac/.test(u) ? "Mac" : /Windows/.test(u) ? "Windows" : "Browser"; })();
   function audit(action, text, data) {
-    const whoId = lsGet("auditWho") || "", e = { app: "shuttle", action, text, at: Date.now(),
+    const whoId = whoGet(), e = { app: "shuttle", action, text, at: Date.now(),
       by: whoId ? nameOf(whoId) : "", byId: whoId, device: deviceLabel, deviceId };
     if (data !== undefined) e.data = JSON.parse(JSON.stringify(data));
     if (auditCol) auditCol.doc(uid()).set(e);
@@ -510,8 +562,17 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
   }
 
   const APP_NAMES = { shuttle: "Shuttle", canteen: "Canteen" };
+  // The phone's name is shared by every 3apes.club app (APES_ME cookie); this app's old pick is the fallback.
+  function whoGet() { return APES_ME.get() || lsGet("auditWho") || ""; }
+  function setWho(id) { lsSet("auditWho", id || ""); APES_ME.set(id || ""); whoDirty = false; renderAudit(); }
+  const addMe = n => { const id = uid(); audit("player.add", `Added player ${n}`, { player: id, name: n }); patchPlayers({ [id]: { name: n.slice(0, 30), order: Date.now() } }); return id; };
+  let askedWho = false;
+  function maybeAskWho() { if (askedWho || whoGet() || !players().length) return; askedWho = true; APES_ME.ask(players(), setWho, { onAdd: addMe }); }
+  $("meChip").addEventListener("click", () => APES_ME.ask(players(), setWho, { current: whoGet(), canClose: true, onAdd: addMe }));
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") renderAudit(); });
   function renderAudit() {
-    const w = $("auditWho"), me = lsGet("auditWho") || "";
+    { const me0 = whoGet(); $("meChip").textContent = me0 && allPlayers()[me0] ? nameOf(me0) : "Pick your name"; if (lsGet("auditWho") && !APES_ME.get()) APES_ME.set(lsGet("auditWho")); }
+    const w = $("auditWho"), me = whoGet();
     const n = me && allPlayers()[me] ? nameOf(me) : "";
     $("whoHint").textContent = whoDirty ? "Tap Save to keep this choice." : n ? `Changes from this phone are recorded as ${n}.` : "Pick your name and tap Save, so your changes show who made them.";
     if (!whoDirty && document.activeElement !== w) w.replaceChildren(el("option", { value: "", text: "Not set" }),
@@ -531,7 +592,7 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
   $("auditWho").addEventListener("change", () => { whoDirty = true; renderAudit(); });
   $("whoForm").addEventListener("submit", e => {
     e.preventDefault();
-    lsSet("auditWho", $("auditWho").value); whoDirty = false; renderAudit();
+    setWho($("auditWho").value);
     $("whoSave").textContent = "Saved ✓"; setTimeout(() => { $("whoSave").textContent = "Save"; }, 2000);
   });
   function render() {
@@ -540,7 +601,7 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     renderLog(c, ps);
     renderPayments(c);
     renderSetup(c, ps);
-    renderAudit();
+    renderAudit(); maybeAskWho();
   }
 
   /* Shuttle tube: 10 shuttles nested in a tube, cork to the left. Used ones are filled and numbered. */
