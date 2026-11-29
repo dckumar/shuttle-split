@@ -139,6 +139,9 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
 .tubenums .num { width: 48px; height: 48px; border-radius: 50%; padding: 0; font-family: var(--display); font-weight: 700; font-size: 1.15rem; background: transparent; color: var(--muted); border: 2px dashed var(--line) }
 .tubenums .num.used { background: var(--panel); color: var(--gold-ink); border: 2px solid var(--cork) }
 .tubenums .num.sel { background: var(--court); color: #fff; border: 2px solid var(--court); box-shadow: 0 0 0 4px var(--panel), 0 0 0 6px var(--cork) }
+.editing { display: block !important }
+.editbox { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 2px solid var(--cork); border-radius: 12px; background: var(--bg) }
+.editbox small { color: var(--muted) }
 .banner { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--part-bg); color: var(--fg); border: 1px solid var(--cork); font-size: .92rem }
 .confirm { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
 @media (max-width: 380px) { .grid2 { grid-template-columns: 1fr } nav a { font-size: .8rem } }
@@ -321,7 +324,7 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
   let raw = { boxCost: 0, buyer: "", cur: "₹", box: 1, boxes: {}, players: {}, adj: {} };
   let gameDocs = [];   // [{id, p, at, box}]
   let payDocs = [];    // [{id, player, amount, at, box}]
-  let selSlot = null, tubeKey = "";
+  let selSlot = null, tubeKey = "", editId = null, editPick = [], delId = null;
   let picked = [], confirmReset = false, upiDirty = false, upiSaved = false;
   let settingsRef = null, gamesCol = null, paysCol = null, settingsExists = false, writing = Promise.resolve();
   const VIEWS = ["dashboard", "log", "payments", "setup"];
@@ -608,10 +611,38 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     if (!gs.length) gl.append(el("li", {}, [el("span", { class: "empty", text: "No shuttles logged yet." })]));
     gs.slice().reverse().forEach((g, ri) => {
       const idx = gs.length - ri;
-      gl.append(el("li", {}, [
-        el("span", { class: "who" }, [el("span", {}, [el("span", { class: "n", text: "#" + idx }), g.p.map(nameOf).join(", ")]), el("small", { text: when(g.at) })]),
-        el("button", { class: "ghost small", type: "button", text: "Undo", "aria-label": "Remove shuttle " + idx, onclick: () => undoGame(g.id) })
-      ]));
+      if (editId === g.id) {
+        // Edit: pick exactly 4 players for this shuttle
+        const chips = el("div", { class: "chips" }, ps.map(p => el("button", { class: "pick", type: "button", "aria-pressed": String(editPick.includes(p.id)), text: p.name,
+          onclick: () => { editPick = editPick.includes(p.id) ? editPick.filter(x => x !== p.id) : editPick.length < 4 ? editPick.concat(p.id) : editPick; render(); } })));
+        gl.append(el("li", { class: "editing" }, [
+          el("div", { class: "editbox" }, [
+            el("strong", { text: `Edit shuttle #${idx}` }),
+            el("small", { text: editPick.length === 4 ? "Tap Save to change the players." : `Pick ${4 - editPick.length} more (exactly 4 players).` }),
+            chips,
+            el("div", { class: "confirm" }, [
+              el("button", Object.assign({ class: "primary", type: "button", text: "Save", onclick: () => saveEdit(g) }, editPick.length === 4 ? {} : { disabled: "" })),
+              el("button", { class: "ghost", type: "button", text: "Cancel", onclick: () => { editId = null; render(); } })
+            ])
+          ])
+        ]));
+      } else if (delId === g.id) {
+        gl.append(el("li", {}, [
+          el("span", { class: "who" }, [el("strong", { text: `Delete shuttle #${idx}?` }), el("small", { text: g.p.map(nameOf).join(", ") + ". Their shares go away." })]),
+          el("span", { class: "end" }, [
+            el("button", { class: "danger small", type: "button", text: "Delete", onclick: () => { delId = null; undoGame(g.id); } }),
+            el("button", { class: "ghost small", type: "button", text: "Keep", onclick: () => { delId = null; render(); } })
+          ])
+        ]));
+      } else {
+        gl.append(el("li", {}, [
+          el("span", { class: "who" }, [el("span", {}, [el("span", { class: "n", text: "#" + idx }), g.p.map(nameOf).join(", ")]), el("small", { text: when(g.at) })]),
+          el("span", { class: "end" }, [
+            el("button", { class: "ghost small", type: "button", text: "Edit", "aria-label": "Edit players of shuttle " + idx, onclick: () => { editId = g.id; delId = null; editPick = g.p.filter(id => ps.some(p => p.id === id)); render(); } }),
+            el("button", { class: "danger small", type: "button", text: "Delete", "aria-label": "Delete shuttle " + idx, onclick: () => { delId = g.id; editId = null; render(); } })
+          ])
+        ]));
+      }
     });
   }
 
@@ -739,6 +770,13 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     patchSettings(patch);
     toast(`Box ${box()} saved. ${nameOf(buyer)} bought it.`);
   });
+  function saveEdit(g) {
+    if (editPick.length !== 4) return;
+    const p = editPick.slice(); editId = null; editPick = [];
+    gameDocs = gameDocs.map(x => x.id === g.id ? { ...x, p } : x); saveLocal(); render();
+    if (gamesCol) queue(() => gamesCol.doc(g.id).set({ p, at: g.at, box: Number(g.box) || 1 }));
+    toast(`Shuttle updated: ${p.map(nameOf).join(", ")}`);
+  }
   function undoGame(id) {
     gameDocs = gameDocs.filter(g => g.id !== id); saveLocal(); render();
     if (gamesCol) queue(() => gamesCol.doc(id).delete());
