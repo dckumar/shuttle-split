@@ -64,7 +64,7 @@ button.primary:disabled { opacity: .45; cursor: not-allowed }
 button.ghost { background: transparent }
 button.small { padding: 6px 10px; font-size: .85rem }
 button.danger { color: var(--warn); background: transparent; border-color: var(--warn) }
-.addp { display: flex; gap: 8px } .addp input { flex: 1 }
+.addp { display: flex; gap: 8px } .addp input, .addp select { flex: 1; min-width: 0 }
 .chips { display: flex; flex-wrap: wrap; gap: 8px }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; background: var(--chip); border: 1px solid var(--line); font-weight: 500 }
 .chip .x { border: 0; background: none; padding: 0 2px; color: var(--muted); font-size: 1.1rem; line-height: 1 }
@@ -315,9 +315,12 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     <section aria-labelledby="h-audit">
       <h2 id="h-audit">History</h2>
       <p class="hint">Every change made in the app, newest first. Nothing here can be edited or deleted.</p>
-      <label for="auditWho">Who is using this phone?
-        <select id="auditWho"></select>
-      </label>
+      <label for="auditWho">Who is using this phone?</label>
+      <form class="addp" id="whoForm">
+        <select id="auditWho" aria-label="Who is using this phone?"></select>
+        <button class="primary" type="submit" id="whoSave">Save</button>
+      </form>
+      <p class="hint" id="whoHint"></p>
       <ul class="list" id="auditList"></ul>
     </section>
     <section aria-labelledby="h-backup">
@@ -491,7 +494,9 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
   const APP_NAMES = { shuttle: "Shuttle", canteen: "Canteen" };
   function renderAudit() {
     const w = $("auditWho"), me = lsGet("auditWho") || "";
-    if (document.activeElement !== w) w.replaceChildren(el("option", { value: "", text: "Not set" }),
+    const n = me && allPlayers()[me] ? nameOf(me) : "";
+    $("whoHint").textContent = whoDirty ? "Tap Save to keep this choice." : n ? `Changes from this phone are recorded as ${n}.` : "Pick your name and tap Save, so your changes show who made them.";
+    if (!whoDirty && document.activeElement !== w) w.replaceChildren(el("option", { value: "", text: "Not set" }),
       ...players().map(p => Object.assign(el("option", { value: p.id, text: p.name }), { selected: p.id === me })));
     const ul = $("auditList"); ul.replaceChildren();
     if (!auditCol) { ul.append(el("li", {}, el("span", { class: "empty", text: "History is kept in the shared database, which this copy isn't connected to." }))); return; }
@@ -504,7 +509,13 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     if (auditDocs.length > showAudit) ul.append(el("li", {}, el("button", { type: "button", class: "ghost", text: "Show more", onclick: () => { showAudit += 50; renderAudit(); } })));
   }
   let showAudit = 30;
-  $("auditWho").addEventListener("change", e => { lsSet("auditWho", e.target.value); });
+  let whoDirty = false;
+  $("auditWho").addEventListener("change", () => { whoDirty = true; renderAudit(); });
+  $("whoForm").addEventListener("submit", e => {
+    e.preventDefault();
+    lsSet("auditWho", $("auditWho").value); whoDirty = false; renderAudit();
+    $("whoSave").textContent = "Saved ✓"; setTimeout(() => { $("whoSave").textContent = "Save"; }, 2000);
+  });
   function render() {
     const c = calc(box()), ps = players();
     renderDashboard(c, ps);
