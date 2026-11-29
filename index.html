@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shuttle Split</title>
+<meta name="description" content="Split badminton shuttle costs for doubles and track who has paid the buyer.">
+<meta name="theme-color" content="#1F4D3A">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Shuttle Split">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one narrow column; a tab bar switches Dashboard / Log / Payments / Setup. */
+:root {
+  --bg: #F7F4EC; --panel: #ffffff; --fg: #1d2a23; --muted: #5f675f; --line: #E5E0D3;
+  --court: #1F4D3A; --court-ink: #ffffff; --chip: #EFEADD; --pick: #1F4D3A; --cork: #E3B04B; --gold-ink: #8a6512; --warn: #b3412f;
+  --ok: #1f6b45; --ok-bg: #dcece2; --due-bg: #f6e1da; --part-bg: #f7ecd2;
+  --display: "Fraunces", Georgia, "Times New Roman", serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111814; --panel: #19231d; --fg: #ece8dc; --muted: #a3ab9f; --line: #2e3a31;
+  --court: #5a9c7c; --court-ink: #0b1510; --chip: #232f27; --pick: #5a9c7c; --cork: #E3B04B; --gold-ink: #E3B04B; --warn: #e2735f;
+  --ok: #6fd39c; --ok-bg: #173a27; --due-bg: #3d1f19; --part-bg: #3a2c15; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111814; --panel: #19231d; --fg: #ece8dc; --muted: #a3ab9f; --line: #2e3a31;
+  --court: #5a9c7c; --court-ink: #0b1510; --chip: #232f27; --pick: #5a9c7c; --cork: #E3B04B; --gold-ink: #E3B04B; --warn: #e2735f;
+  --ok: #6fd39c; --ok-bg: #173a27; --due-bg: #3d1f19; --part-bg: #3a2c15; color-scheme: dark }
+* { box-sizing: border-box }
+html { -webkit-text-size-adjust: 100% }
+:root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px) }
+body { margin: 0 }
+img { max-width: 100% }
+[hidden] { display: none !important }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 48px }
+main { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap }
+h1 { font-family: var(--display); font-weight: 700; font-size: 2.1rem; letter-spacing: -.01em; margin: 0; line-height: 1.05; color: var(--court) }
+.home { font-size: .85rem; font-weight: 600; color: var(--gold-ink); text-decoration: none; letter-spacing: .02em }
+.home:hover { text-decoration: underline }
+.brand { display: flex; flex-direction: column; gap: 4px }
+h2 { font-family: var(--display); font-weight: 600; font-size: 1.3rem; margin: 0; color: var(--fg) }
+.sync { font-size: .8rem; color: var(--muted) }
+nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: var(--chip); border-radius: 10px; padding: 4px; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5 }
+nav a { text-align: center; padding: 9px 4px; border-radius: 7px; color: var(--muted); text-decoration: none; font-weight: 600; font-size: .88rem }
+nav a[aria-current="page"] { background: var(--panel); color: var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.12) }
+.view { display: flex; flex-direction: column; gap: 16px }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0 }
+.hint { color: var(--muted); font-size: .88rem; margin: 0 }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+label { display: flex; flex-direction: column; gap: 4px; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; min-width: 0 }
+input, select { font: inherit; font-size: 1rem; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; width: 100%; min-width: 0; text-transform: none; letter-spacing: 0 }
+input:focus-visible, select:focus-visible, button:focus-visible, nav a:focus-visible { outline: 2px solid var(--court); outline-offset: 2px }
+button { font: inherit; font-weight: 600; border-radius: 8px; border: 1px solid var(--line); background: var(--chip); color: var(--fg); padding: 10px 14px; cursor: pointer }
+button.primary, a.primary { background: var(--court); color: var(--court-ink); border: 1px solid var(--court); border-radius: 8px; padding: 12px 14px; font-weight: 600; text-align: center; text-decoration: none }
+button.primary:disabled { opacity: .45; cursor: not-allowed }
+button.ghost { background: transparent }
+button.small { padding: 6px 10px; font-size: .85rem }
+button.danger { color: var(--warn); background: transparent; border-color: var(--warn) }
+.addp { display: flex; gap: 8px } .addp input { flex: 1 }
+.chips { display: flex; flex-wrap: wrap; gap: 8px }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; background: var(--chip); border: 1px solid var(--line); font-weight: 500 }
+.chip .x { border: 0; background: none; padding: 0 2px; color: var(--muted); font-size: 1.1rem; line-height: 1 }
+.chip.buyer::after { content: "bought box"; font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; color: var(--gold-ink); font-weight: 700 }
+.pick { min-height: 44px; border-radius: 999px; padding: 8px 16px }
+.pick[aria-pressed="true"] { background: var(--pick); color: var(--court-ink); border-color: var(--pick) }
+.court { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid var(--court); border-radius: 6px; overflow: hidden }
+.court div { padding: 10px; min-height: 44px; font-weight: 600; text-align: center; border: 1px solid color-mix(in srgb, var(--court) 40%, transparent); color: var(--muted); overflow-wrap: anywhere }
+.court div.on { color: var(--fg) }
+.box { display: flex; gap: 5px; flex-wrap: wrap }
+.tube { width: 22px; height: 30px; border-radius: 4px 4px 11px 11px; border: 2px solid var(--cork) }
+.tube.used { background: var(--cork) }
+.stat { font-variant-numeric: tabular-nums; color: var(--muted); font-size: .9rem; margin: 0 }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px }
+.tile { display: flex; flex-direction: column; gap: 2px; min-width: 0 }
+.tile span { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600 }
+.tile b { font-family: var(--display); font-size: clamp(1.1rem, 5vw, 1.6rem); line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap }
+.tile.due b { color: var(--warn) } .tile.got b { color: var(--ok) }
+.bar { height: 8px; border-radius: 999px; background: var(--due-bg); overflow: hidden }
+.bar i { display: block; height: 100%; background: var(--ok) }
+.boxhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap }
+.boxhead strong { font-size: .9rem; font-weight: 600; color: var(--gold-ink) }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums }
+th, td { text-align: left; padding: 9px 4px; border-bottom: 1px solid var(--line); vertical-align: middle }
+th { font-size: .74rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600 }
+td.num, th.num { text-align: right }
+td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text-align: right }
+.qty { display: inline-flex; align-items: center; gap: 6px }
+.qty button { padding: 2px 10px; min-height: 32px }
+.pill { display: inline-block; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 3px 8px; border-radius: 999px; white-space: nowrap }
+.pill.paid { background: var(--ok-bg); color: var(--ok) }
+.pill.due { background: var(--due-bg); color: var(--warn) }
+.pill.part { background: var(--part-bg); color: var(--gold-ink) }
+.list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column }
+.list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line) }
+.list li:last-child { border-bottom: 0 }
+.list .who { min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 2px }
+.list .who small { color: var(--muted); font-size: .8rem }
+.list .end { display: flex; align-items: center; gap: 8px; flex-shrink: 0; font-variant-numeric: tabular-nums }
+.n { font-family: var(--display); font-weight: 700; color: var(--gold-ink); margin-right: 8px }
+.payrow { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--line) }
+.payrow:last-child { border-bottom: 0 }
+.payrow .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere }
+.payrow .nums { color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums }
+.payrow form { grid-column: 1 / -1; display: flex; gap: 8px }
+.payrow form input { flex: 1 }
+.copyout { white-space: pre-wrap; font-size: .9rem; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin: 0 }
+.empty { color: var(--muted); font-style: italic; margin: 0 }
+.filebtn { flex-direction: row; display: inline-flex; align-items: center; border: 1px solid var(--line); background: var(--chip); color: var(--fg); border-radius: 8px; padding: 10px 14px; font-size: .95rem; text-transform: none; letter-spacing: 0; cursor: pointer }
+.filebtn input { position: absolute; width: 1px; height: 1px; opacity: 0 }
+.filebtn:focus-within { outline: 2px solid var(--court); outline-offset: 2px }
+.banner { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--part-bg); color: var(--fg); border: 1px solid var(--cork); font-size: .92rem }
+.confirm { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
+@media (max-width: 380px) { .grid2 { grid-template-columns: 1fr } nav a { font-size: .8rem } }
+@media (prefers-reduced-motion: no-preference) { button, nav a { transition: background .12s, color .12s } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><a class="home" href="https://3apes.club">← 3apes.club</a><h1>Shuttle Split</h1></div>
+    <span class="sync" id="sync">Loading…</span>
+  </header>
+
+  <p class="banner" id="banner" hidden></p>
+
+  <nav aria-label="Sections">
+    <a href="#dashboard" data-view="dashboard">Dashboard</a>
+    <a href="#log" data-view="log">Log</a>
+    <a href="#payments" data-view="payments">Payments</a>
+    <a href="#setup" data-view="setup">Setup</a>
+  </nav>
+
+  <!-- DASHBOARD -->
+  <div class="view" id="v-dashboard">
+    <section aria-labelledby="h-dash">
+      <div class="boxhead"><h2 id="h-dash">This box</h2><strong id="dBoxLabel"></strong></div>
+      <div class="tiles">
+        <div class="tile"><span>To collect</span><b id="dTotal">–</b></div>
+        <div class="tile got"><span>Collected</span><b id="dPaid">–</b></div>
+        <div class="tile due"><span>Still owed</span><b id="dDue">–</b></div>
+      </div>
+      <div class="bar" aria-hidden="true"><i id="dBar" style="width:0"></i></div>
+      <div class="box" id="dBox" aria-label="Shuttles used from the box"></div>
+      <p class="stat" id="dBoxStat"></p>
+      <a class="primary" href="#log">Log a shuttle</a>
+    </section>
+
+    <section aria-labelledby="h-owe">
+      <h2 id="h-owe">Who owes</h2>
+      <p class="hint" id="dOweHint"></p>
+      <ul class="list" id="dOwe"></ul>
+    </section>
+
+    <section aria-labelledby="h-earlier" id="dEarlierSec" hidden>
+      <h2 id="h-earlier">Unpaid from earlier boxes</h2>
+      <ul class="list" id="dEarlier"></ul>
+    </section>
+
+    <section aria-labelledby="h-recent">
+      <h2 id="h-recent">Recent shuttles</h2>
+      <ul class="list" id="dRecent"></ul>
+    </section>
+  </div>
+
+  <!-- LOG -->
+  <div class="view" id="v-log" hidden>
+    <section aria-labelledby="h-game">
+      <h2 id="h-game">Log a shuttle</h2>
+      <p class="hint">Tap the 4 players who shared this shuttle. Each gets ¼ shuttle.</p>
+      <div class="chips" id="pickChips"></div>
+      <div class="court" id="court"><div></div><div></div><div></div><div></div></div>
+      <button class="primary" id="logBtn" disabled>Log shuttle</button>
+      <div class="box" id="box" aria-label="Shuttles used from the box"></div>
+      <p class="stat" id="boxStat"></p>
+    </section>
+    <section aria-labelledby="h-counts">
+      <h2 id="h-counts">Shuttles per player</h2>
+      <p class="hint">Use − / + to fix a count by ¼ shuttle.</p>
+      <div id="countWrap"></div>
+    </section>
+    <section aria-labelledby="h-log">
+      <h2 id="h-log">Shuttles logged</h2>
+      <ul class="list" id="games"></ul>
+    </section>
+  </div>
+
+  <!-- PAYMENTS -->
+  <div class="view" id="v-payments" hidden>
+    <section aria-labelledby="h-rec">
+      <h2 id="h-rec">Record a payment</h2>
+      <p class="hint" id="pHint"></p>
+      <div id="payRows"></div>
+    </section>
+    <section aria-labelledby="h-remind" id="remindSec" hidden>
+      <h2 id="h-remind">Reminder for the group</h2>
+      <pre class="copyout" id="remindText"></pre>
+      <button type="button" id="copyBtn">Copy for WhatsApp</button>
+    </section>
+    <section aria-labelledby="h-hist">
+      <h2 id="h-hist">Payments received</h2>
+      <ul class="list" id="payHist"></ul>
+    </section>
+  </div>
+
+  <!-- SETUP -->
+  <div class="view" id="v-setup" hidden>
+    <section aria-labelledby="h-setup">
+      <h2 id="h-setup">The box</h2>
+      <div class="grid2">
+        <label for="cost">Cost of box of 10
+          <input id="cost" type="number" inputmode="decimal" min="0" step="1" placeholder="e.g. 1200">
+        </label>
+        <label for="buyer">Bought by
+          <select id="buyer"><option value="">Pick a player</option></select>
+        </label>
+      </div>
+      <label for="cur">Currency symbol
+        <input id="cur" type="text" maxlength="4" value="₹">
+      </label>
+      <p class="stat" id="perShuttle"></p>
+    </section>
+    <section aria-labelledby="h-players">
+      <h2 id="h-players">Players</h2>
+      <form class="addp" id="addForm">
+        <input id="newName" type="text" placeholder="Add a name" autocomplete="off" aria-label="Player name">
+        <button class="primary" type="submit">Add</button>
+      </form>
+      <div class="chips" id="playerChips"></div>
+    </section>
+    <section aria-labelledby="h-new">
+      <h2 id="h-new">New box</h2>
+      <p class="hint">When this box runs out, start a new one. Shuttles go back to zero for everyone. Unpaid amounts from this box stay on the dashboard until they are paid.</p>
+      <div id="resetWrap"></div>
+    </section>
+    <section aria-labelledby="h-backup">
+      <h2 id="h-backup">Backup</h2>
+      <p class="hint">Save everything (players, boxes, shuttles, payments) to a file, or load a backup file. Loading adds the file's shuttles and payments and replaces the box and player settings.</p>
+      <div class="confirm">
+        <button type="button" id="exportBtn">Save backup file</button>
+        <label class="filebtn" for="importFile">Load backup file<input type="file" id="importFile" accept="application/json,.json"></label>
+      </div>
+      <p class="stat" id="backupMsg"></p>
+    </section>
+  </div>
+</main>
+
+<script>window.__shuttleDb = new Promise(r => { window.__resolveDb = r; setTimeout(() => r(null), 15000); });</script>
+<script type="module" src="db.js"></script>
+<script>
+(() => {
+  const SETTINGS = "splitter/current";
+  const LS = "shuttle-split-v3";
+  // raw = shared settings doc:
+  // {boxCost, buyer, cur, box, boxes:{n:{cost,buyer}}, players:{id:{name,order,removed?}}, adj:{n:{id:delta}}}
+  let raw = { boxCost: 0, buyer: "", cur: "₹", box: 1, boxes: {}, players: {}, adj: {} };
+  let gameDocs = [];   // [{id, p, at, box}]
+  let payDocs = [];    // [{id, player, amount, at, box}]
+  let picked = [], confirmReset = false;
+  let settingsRef = null, gamesCol = null, paysCol = null, settingsExists = false, writing = Promise.resolve();
+  const VIEWS = ["dashboard", "log", "payments", "setup"];
+
+  const $ = id => document.getElementById(id);
+  const uid = () => Math.random().toString(36).slice(2, 9) + Math.random().toString(36).slice(2, 7);
+  const isObj = v => v && typeof v === "object" && !Array.isArray(v);
+  function merge(a, b) { const o = { ...a }; for (const [k, v] of Object.entries(b)) o[k] = isObj(v) && isObj(o[k]) ? merge(o[k], v) : v; return o; }
+  const r2 = v => Math.round(v * 100) / 100;
+
+  function normPlayers(p) {
+    if (Array.isArray(p)) { const o = {}; p.forEach((x, i) => { if (x && typeof x.id === "string") o[x.id] = { name: String(x.name || ""), order: i }; }); return o; }
+    return isObj(p) ? p : {};
+  }
+  const box = () => Number(raw.box) || 1;
+  const boxInfo = b => {
+    const s = isObj(raw.boxes) && isObj(raw.boxes[b]) ? raw.boxes[b] : null;
+    if (s) return { cost: Number(s.cost) || 0, buyer: typeof s.buyer === "string" ? s.buyer : "" };
+    if (b === box()) return { cost: Number(raw.boxCost) || 0, buyer: raw.buyer || "" };
+    return { cost: 0, buyer: "" };
+  };
+  const players = () => Object.entries(raw.players || {}).filter(([, v]) => isObj(v) && !v.removed && typeof v.name === "string")
+    .sort((a, b) => (a[1].order || 0) - (b[1].order || 0)).map(([id, v]) => ({ id, name: v.name }));
+  const gamesOf = b => gameDocs.filter(g => (Number(g.box) || 1) === b && Array.isArray(g.p)).sort((a, c) => a.at - c.at);
+  const paysOf = b => payDocs.filter(p => (Number(p.box) || 1) === b);
+  const adjOf = b => (isObj(raw.adj) && isObj(raw.adj[b])) ? raw.adj[b] : {};
+  const nameOf = id => { const v = (raw.players || {})[id]; return v && v.name ? v.name : "Removed player"; };
+  const money = v => (raw.cur || "") + r2(v).toLocaleString(undefined, { minimumFractionDigits: r2(v) % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  const fmtQ = q => { const s = Math.floor(q / 4), r = q % 4; const fr = ["", "¼", "½", "¾"][r]; return (s ? s : (fr ? "" : "0")) + fr; };
+  const when = t => { try { return new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" }) + " " + new Date(t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } };
+
+  // Everything money-related for one box.
+  function calc(b) {
+    const { cost, buyer } = boxInfo(b), per = cost / 10;
+    const ids = new Set(players().map(p => p.id));
+    const q = {};
+    ids.forEach(id => q[id] = 0);
+    gamesOf(b).forEach(g => g.p.forEach(id => { q[id] = (q[id] || 0) + 1; }));
+    for (const [id, a] of Object.entries(adjOf(b))) q[id] = Math.max(0, (q[id] || 0) + (Number(a) || 0));
+    const paid = {};
+    paysOf(b).forEach(p => { paid[p.player] = (paid[p.player] || 0) + (Number(p.amount) || 0); });
+    const rows = Object.keys({ ...q, ...paid }).filter(id => ids.has(id) || q[id] || paid[id]).map(id => {
+      const owes = id === buyer ? 0 : r2((q[id] || 0) * per / 4);
+      const pd = r2(paid[id] || 0);
+      return { id, name: nameOf(id), q: q[id] || 0, owes, paid: pd, due: r2(owes - pd), isBuyer: id === buyer };
+    });
+    const others = rows.filter(r => !r.isBuyer);
+    const total = r2(others.reduce((s, r) => s + r.owes, 0));
+    const got = r2(others.reduce((s, r) => s + r.paid, 0));
+    const due = r2(others.reduce((s, r) => s + Math.max(0, r.due), 0));
+    return { b, cost, per, buyer, rows, total, got, due, used: gamesOf(b).length };
+  }
+  const statusOf = r => r.owes <= 0 && r.paid <= 0 ? null : r.due <= 0.004 ? (r.due < -0.004 ? ["paid", "Overpaid " + money(-r.due)] : ["paid", "Paid"]) : r.paid > 0 ? ["part", "Part paid"] : ["due", "Due"];
+
+  function el(tag, props = {}, kids = []) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === "text") e.textContent = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+    }
+    for (const c of [].concat(kids)) if (c != null && c !== false) e.append(c);
+    return e;
+  }
+  const pill = r => { const s = statusOf(r); return s ? el("span", { class: "pill " + s[0], text: s[1] }) : null; };
+
+  function saveLocal() { try { localStorage.setItem(LS, JSON.stringify({ raw, gameDocs, payDocs })); } catch (e) {} }
+  function status(t) { $("sync").textContent = t; }
+  function fail(e) {
+    status(e && e.code === "permission-denied" ? "The database refused the change. Check the Firestore rules." : "Could not save. Check your connection.");
+  }
+  function queue(fn) { status("Saving…"); writing = writing.then(fn).then(() => status("Saved for everyone")).catch(fail); }
+
+  function patchSettings(patch) {
+    raw = merge(raw, patch); saveLocal(); render();
+    if (!settingsRef) return;
+    queue(async () => {
+      if (settingsExists) await settingsRef.update(patch);
+      else { await settingsRef.set(raw); settingsExists = true; }
+    });
+  }
+  const setBox = (fields) => { const cur = boxInfo(box()); const nb = { ...cur, ...fields };
+    const patch = { boxes: { [box()]: nb } }; if ("cost" in fields) patch.boxCost = nb.cost; if ("buyer" in fields) patch.buyer = nb.buyer; return patch; };
+
+  /* ---------- routing ---------- */
+  function currentView() { const h = location.hash.slice(1); return VIEWS.includes(h) ? h : "dashboard"; }
+  function showView() {
+    const v = currentView();
+    VIEWS.forEach(n => { $("v-" + n).hidden = n !== v; });
+    document.querySelectorAll("nav a").forEach(a => { if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  }
+  window.addEventListener("hashchange", () => { showView(); window.scrollTo(0, 0); });
+
+  /* ---------- render ---------- */
+  function tubes(target, used) {
+    target.replaceChildren();
+    for (let i = 0; i < Math.max(10, used); i++) target.append(el("span", { class: "tube" + (i < used ? " used" : ""), title: i < used ? "Used" : "Unused" }));
+  }
+
+  function render() {
+    const c = calc(box()), ps = players();
+    renderDashboard(c, ps);
+    renderLog(c, ps);
+    renderPayments(c);
+    renderSetup(c, ps);
+  }
+
+  function renderDashboard(c, ps) {
+    const buyerName = c.buyer ? nameOf(c.buyer) : null;
+    $("dBoxLabel").textContent = `Box ${c.b}` + (buyerName ? ` · bought by ${buyerName}` : "");
+    $("dTotal").textContent = c.per ? money(c.total) : "–";
+    $("dPaid").textContent = c.per ? money(c.got) : "–";
+    $("dDue").textContent = c.per ? money(c.due) : "–";
+    $("dBar").style.width = c.total > 0 ? Math.min(100, c.got / c.total * 100) + "%" : "0";
+    tubes($("dBox"), c.used);
+    $("dBoxStat").textContent = `${c.used} of 10 shuttles used` + (c.used < 10 ? `, ${10 - c.used} left.` : c.used === 10 ? ". Box finished." : ". More than one box; start a new box in Setup.");
+
+    const ow = $("dOwe"); ow.replaceChildren();
+    if (!c.per || !buyerName) {
+      $("dOweHint").textContent = "";
+      ow.append(el("li", {}, [el("span", { class: "empty", text: ps.length ? "Set the box cost and buyer in Setup." : "Go to Setup to add players and the box." })]));
+    } else {
+      $("dOweHint").textContent = `Everyone pays ${buyerName}. ${buyerName}'s own share (${money((c.rows.find(r => r.isBuyer) || { q: 0 }).q * c.per / 4)}) is left out.`;
+      const rows = c.rows.filter(r => !r.isBuyer && (r.owes > 0 || r.paid > 0)).sort((a, b) => b.due - a.due);
+      if (!rows.length) ow.append(el("li", {}, [el("span", { class: "empty", text: "Nobody owes anything yet. Log a shuttle to start." })]));
+      rows.forEach(r => ow.append(el("li", {}, [
+        el("span", { class: "who" }, [r.name, el("small", { text: `${fmtQ(r.q)} shuttle · owes ${money(r.owes)}` + (r.paid ? ` · paid ${money(r.paid)}` : "") })]),
+        el("span", { class: "end" }, [
+          r.due > 0.004 ? el("b", { text: money(r.due) }) : null,
+          pill(r),
+          r.due > 0.004 ? el("button", { class: "small", type: "button", text: "Paid", "aria-label": `Mark ${r.name} paid ${money(r.due)}`, onclick: () => recordPay(r.id, r.due, c.b) }) : null
+        ])
+      ])));
+    }
+
+    const ea = $("dEarlier"); ea.replaceChildren(); let any = false;
+    for (let b = 1; b < c.b; b++) {
+      const e = calc(b); if (!e.per || !e.buyer) continue;
+      e.rows.filter(r => !r.isBuyer && r.due > 0.004).forEach(r => {
+        any = true;
+        ea.append(el("li", {}, [
+          el("span", { class: "who" }, [r.name, el("small", { text: `Box ${b} · pays ${nameOf(e.buyer)}` })]),
+          el("span", { class: "end" }, [el("b", { text: money(r.due) }), el("button", { class: "small", type: "button", text: "Paid", "aria-label": `Mark ${r.name} paid ${money(r.due)} for box ${b}`, onclick: () => recordPay(r.id, r.due, b) })])
+        ]));
+      });
+    }
+    $("dEarlierSec").hidden = !any;
+
+    const rc = $("dRecent"); rc.replaceChildren();
+    const gs = gamesOf(c.b);
+    if (!gs.length) rc.append(el("li", {}, [el("span", { class: "empty", text: "No shuttles logged in this box yet." })]));
+    gs.slice(-3).reverse().forEach((g, i) => rc.append(el("li", {}, [
+      el("span", { class: "who" }, [el("span", {}, [el("span", { class: "n", text: "#" + (gs.length - i) }), g.p.map(nameOf).join(", ")]), el("small", { text: when(g.at) })])
+    ])));
+  }
+
+  function renderLog(c, ps) {
+    picked = picked.filter(id => ps.some(p => p.id === id));
+    const pk = $("pickChips"); pk.replaceChildren();
+    if (ps.length < 4) pk.append(el("p", { class: "empty", text: "Add at least 4 players in Setup to log a doubles game." }));
+    else ps.forEach(p => pk.append(el("button", { class: "pick", type: "button", "aria-pressed": String(picked.includes(p.id)), text: p.name, onclick: () => togglePick(p.id) })));
+    [...$("court").children].forEach((d, i) => { d.textContent = picked[i] ? nameOf(picked[i]) : "Player " + (i + 1); d.className = picked[i] ? "on" : ""; });
+    $("logBtn").disabled = picked.length !== 4;
+    $("logBtn").textContent = picked.length === 4 ? "Log shuttle" : `Pick ${4 - picked.length} more`;
+    tubes($("box"), c.used);
+    $("boxStat").textContent = `${c.used} of 10 shuttles used in box ${c.b}.`;
+
+    const cw = $("countWrap"); cw.replaceChildren();
+    if (!ps.length) cw.append(el("p", { class: "empty", text: "No players yet." }));
+    else {
+      const tb = el("tbody");
+      ps.forEach(p => { const r = c.rows.find(x => x.id === p.id) || { q: 0, owes: 0 };
+        tb.append(el("tr", {}, [
+          el("td", { text: p.name + (p.id === c.buyer ? " (buyer)" : "") }),
+          el("td", { class: "num" }, el("span", { class: "qty" }, [
+            el("button", { type: "button", "aria-label": "Remove a quarter for " + p.name, text: "−", onclick: () => adjust(p.id, -1, r.q) }),
+            el("span", { text: fmtQ(r.q) }),
+            el("button", { type: "button", "aria-label": "Add a quarter for " + p.name, text: "+", onclick: () => adjust(p.id, 1, r.q) })
+          ])),
+          el("td", { class: "big", text: p.id === c.buyer ? "—" : (c.per ? money(r.owes) : "–") })
+        ])); });
+      cw.append(el("div", { style: "overflow-x:auto" }, el("table", {}, [
+        el("thead", {}, el("tr", {}, [el("th", { text: "Player" }), el("th", { class: "num", text: "Shuttles" }), el("th", { class: "num", text: "Owes" })])), tb])));
+    }
+
+    const gl = $("games"); gl.replaceChildren();
+    const gs = gamesOf(c.b);
+    if (!gs.length) gl.append(el("li", {}, [el("span", { class: "empty", text: "No shuttles logged yet." })]));
+    gs.slice().reverse().forEach((g, ri) => {
+      const idx = gs.length - ri;
+      gl.append(el("li", {}, [
+        el("span", { class: "who" }, [el("span", {}, [el("span", { class: "n", text: "#" + idx }), g.p.map(nameOf).join(", ")]), el("small", { text: when(g.at) })]),
+        el("button", { class: "ghost small", type: "button", text: "Undo", "aria-label": "Remove shuttle " + idx, onclick: () => undoGame(g.id) })
+      ]));
+    });
+  }
+
+  function renderPayments(c) {
+    const buyerName = c.buyer ? nameOf(c.buyer) : null;
+    const pr = $("payRows"); pr.replaceChildren();
+    if (!c.per || !buyerName) {
+      $("pHint").textContent = "";
+      pr.append(el("p", { class: "empty", text: "Set the box cost and buyer in Setup first." }));
+    } else {
+      $("pHint").textContent = `Box ${c.b}. Payments go to ${buyerName}. The amount is filled with what's still due; change it for a part payment.`;
+      const rows = c.rows.filter(r => !r.isBuyer && (r.owes > 0 || r.paid > 0));
+      if (!rows.length) pr.append(el("p", { class: "empty", text: "Nobody owes anything yet." }));
+      rows.forEach(r => {
+        const inp = el("input", { type: "number", inputmode: "decimal", min: "0", step: "any", id: "pay-" + r.id, "aria-label": "Amount " + r.name + " paid" });
+        inp.value = r.due > 0 ? r.due : "";
+        const f = el("form", {}, [inp, el("button", { class: "primary", type: "submit", text: "Record" })]);
+        f.addEventListener("submit", e => { e.preventDefault(); const v = r2(Number(inp.value)); if (v > 0) recordPay(r.id, v, c.b); });
+        pr.append(el("div", { class: "payrow" }, [
+          el("div", { class: "who" }, [el("strong", { text: r.name }), el("span", { class: "nums", text: `Owes ${money(r.owes)} · paid ${money(r.paid)} · due ${money(Math.max(0, r.due))}` })]),
+          el("div", {}, pill(r)),
+          f
+        ]));
+      });
+    }
+
+    const dueRows = c.per && buyerName ? c.rows.filter(r => !r.isBuyer && r.due > 0.004) : [];
+    $("remindSec").hidden = !dueRows.length;
+    $("remindText").textContent = dueRows.length ? `Shuttles box ${c.b} (${money(c.cost)}, bought by ${buyerName})\n` + dueRows.map(r => `${r.name}: ${money(r.due)} to ${buyerName}`).join("\n") : "";
+
+    const ph = $("payHist"); ph.replaceChildren();
+    const all = payDocs.slice().sort((a, b) => b.at - a.at);
+    if (!all.length) ph.append(el("li", {}, [el("span", { class: "empty", text: "No payments recorded yet." })]));
+    all.forEach(p => { const bi = boxInfo(Number(p.box) || 1);
+      ph.append(el("li", {}, [
+        el("span", { class: "who" }, [`${nameOf(p.player)} paid ${money(Number(p.amount) || 0)}`, el("small", { text: `Box ${p.box || 1}` + (bi.buyer ? ` · to ${nameOf(bi.buyer)}` : "") + ` · ${when(p.at)}` })]),
+        el("button", { class: "ghost small", type: "button", text: "Undo", "aria-label": "Remove this payment", onclick: () => undoPay(p.id) })
+      ])); });
+  }
+
+  function renderSetup(c, ps) {
+    if (document.activeElement !== $("cost")) $("cost").value = c.cost || "";
+    if (document.activeElement !== $("cur")) $("cur").value = raw.cur || "";
+    $("perShuttle").textContent = c.cost ? `Box ${c.b}: one shuttle costs ${money(c.per)}. A ¼ shuttle costs ${money(c.per / 4)}.` : "Enter the box cost to see the price per shuttle.";
+    const sel = $("buyer"); sel.replaceChildren(el("option", { value: "", text: "Pick a player" }));
+    ps.forEach(p => { const o = el("option", { value: p.id, text: p.name }); if (p.id === c.buyer) o.selected = true; sel.append(o); });
+    const pc = $("playerChips"); pc.replaceChildren();
+    if (!ps.length) pc.append(el("p", { class: "empty", text: "No players yet. Add everyone who plays from this box." }));
+    ps.forEach(p => pc.append(el("span", { class: "chip" + (p.id === c.buyer ? " buyer" : "") }, [
+      p.name, el("button", { class: "x", type: "button", "aria-label": "Remove " + p.name, text: "×", onclick: () => removePlayer(p.id) })
+    ])));
+    const rw = $("resetWrap"); rw.replaceChildren();
+    if (confirmReset) rw.append(el("div", { class: "confirm" }, [
+      el("span", { text: `Start box ${c.b + 1} for everyone?` }),
+      el("button", { class: "danger", type: "button", text: "Yes, start new box", onclick: () => {
+        confirmReset = false; const nb = c.b + 1;
+        patchSettings({ box: nb, boxes: { [c.b]: { cost: c.cost, buyer: c.buyer }, [nb]: { cost: c.cost, buyer: "" } }, buyer: "" });
+        location.hash = "#setup";
+      } }),
+      el("button", { class: "ghost", type: "button", text: "Cancel", onclick: () => { confirmReset = false; render(); } })
+    ]));
+    else rw.append(el("button", { class: "ghost", type: "button", text: `Start box ${c.b + 1}`, onclick: () => { confirmReset = true; render(); } }));
+  }
+
+  /* ---------- actions ---------- */
+  function adjust(id, d, cur) {
+    if (d < 0 && cur <= 0) return;
+    patchSettings({ adj: { [box()]: { [id]: (Number(adjOf(box())[id]) || 0) + d } } });
+  }
+  function togglePick(id) {
+    if (picked.includes(id)) picked = picked.filter(x => x !== id); else if (picked.length < 4) picked.push(id);
+    render();
+  }
+  function removePlayer(id) {
+    const v = raw.players[id] || {};
+    const patch = { players: { [id]: { name: v.name || "", order: v.order || 0, removed: true } } };
+    if (boxInfo(box()).buyer === id) Object.assign(patch, merge(patch, setBox({ buyer: "" })));
+    patchSettings(patch);
+  }
+  function logGame() {
+    if (picked.length !== 4) return;
+    const g = { id: uid(), p: picked.slice(), at: Date.now(), box: box() };
+    picked = [];
+    gameDocs = gameDocs.concat(g); saveLocal(); render();
+    if (gamesCol) queue(() => gamesCol.doc(g.id).set({ p: g.p, at: g.at, box: g.box }));
+  }
+  function undoGame(id) {
+    gameDocs = gameDocs.filter(g => g.id !== id); saveLocal(); render();
+    if (gamesCol) queue(() => gamesCol.doc(id).delete());
+  }
+  function recordPay(player, amount, b) {
+    const p = { id: uid(), player, amount: r2(amount), at: Date.now(), box: b };
+    payDocs = payDocs.concat(p); saveLocal(); render();
+    if (paysCol) queue(() => paysCol.doc(p.id).set({ player: p.player, amount: p.amount, at: p.at, box: p.box }));
+  }
+  function undoPay(id) {
+    payDocs = payDocs.filter(p => p.id !== id); saveLocal(); render();
+    if (paysCol) queue(() => paysCol.doc(id).delete());
+  }
+
+  $("addForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const n = $("newName").value.trim().slice(0, 30); if (!n) return;
+    if (players().some(p => p.name.toLowerCase() === n.toLowerCase())) { $("newName").select(); return; }
+    const id = uid();
+    let patch = { players: { [id]: { name: n, order: Date.now() } } };
+    if (!boxInfo(box()).buyer && !players().length) patch = merge(patch, setBox({ buyer: id }));
+    $("newName").value = ""; patchSettings(patch); $("newName").focus();
+  });
+  $("logBtn").addEventListener("click", logGame);
+  $("buyer").addEventListener("change", e => patchSettings(setBox({ buyer: e.target.value })));
+  let ct; $("cost").addEventListener("input", e => { const v = Math.max(0, Number(e.target.value) || 0); clearTimeout(ct); ct = setTimeout(() => patchSettings(setBox({ cost: v })), 600); });
+  let cu; $("cur").addEventListener("input", e => { const v = e.target.value.slice(0, 4); clearTimeout(cu); cu = setTimeout(() => patchSettings({ cur: v }), 600); });
+  $("copyBtn").addEventListener("click", () => {
+    const btn = $("copyBtn"), pre = $("remindText");
+    navigator.clipboard.writeText(pre.textContent).then(() => { btn.textContent = "Copied"; setTimeout(() => btn.textContent = "Copy for WhatsApp", 1500); })
+      .catch(() => { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); btn.textContent = "Text selected, copy it"; });
+  });
+
+  $("exportBtn").addEventListener("click", () => {
+    const data = { app: "shuttle-split", version: 1, exportedAt: new Date().toISOString(), settings: raw,
+      games: gameDocs.map(({ id, p, at, box }) => ({ id, p, at, box })), payments: payDocs.map(({ id, player, amount, at, box }) => ({ id, player, amount, at, box })) };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = "shuttle-split-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    $("backupMsg").textContent = "Backup saved.";
+  });
+  $("importFile").addEventListener("change", async e => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    try {
+      const d = JSON.parse(await f.text());
+      if (!d || d.app !== "shuttle-split" || !isObj(d.settings)) throw new Error("not a Shuttle Split backup");
+      const gs = (Array.isArray(d.games) ? d.games : []).filter(g => g && typeof g.id === "string" && Array.isArray(g.p));
+      const ps = (Array.isArray(d.payments) ? d.payments : []).filter(p => p && typeof p.id === "string" && typeof p.player === "string" && Number(p.amount) > 0);
+      loadSettings(d.settings);
+      const have = new Set(gameDocs.map(g => g.id)), haveP = new Set(payDocs.map(p => p.id));
+      gameDocs = gameDocs.concat(gs.filter(g => !have.has(g.id)));
+      payDocs = payDocs.concat(ps.filter(p => !haveP.has(p.id)));
+      saveLocal(); render();
+      if (settingsRef) {
+        const snap = JSON.parse(JSON.stringify(raw));
+        queue(async () => {
+          await settingsRef.set(snap); settingsExists = true;
+          for (const g of gs) await gamesCol.doc(g.id).set({ p: g.p, at: Number(g.at) || Date.now(), box: Number(g.box) || 1 });
+          for (const p of ps) await paysCol.doc(p.id).set({ player: p.player, amount: Number(p.amount), at: Number(p.at) || Date.now(), box: Number(p.box) || 1 });
+        });
+      }
+      $("backupMsg").textContent = `Loaded ${players().length} players, ${gs.length} shuttles and ${ps.length} payments.`;
+    } catch (err) { $("backupMsg").textContent = "That file couldn't be loaded. Pick a Shuttle Split backup file (.json)."; }
+  });
+
+  function loadSettings(d) {
+    if (!isObj(d)) return;
+    raw = {
+      boxCost: Number(d.boxCost) || 0, buyer: typeof d.buyer === "string" ? d.buyer : "",
+      cur: typeof d.cur === "string" ? d.cur : "₹", box: Number(d.box) || 1,
+      boxes: isObj(d.boxes) ? d.boxes : {},
+      players: normPlayers(d.players), adj: isObj(d.adj) ? d.adj : {}
+    };
+  }
+
+  try { const s = JSON.parse(localStorage.getItem(LS) || "null"); if (s) { loadSettings(s.raw); if (Array.isArray(s.gameDocs)) gameDocs = s.gameDocs; if (Array.isArray(s.payDocs)) payDocs = s.payDocs; } } catch (e) {}
+  showView();
+  render();
+  status("Loading…");
+
+  (async () => {
+    const db = await window.__shuttleDb;
+    if (!db) { status("Not connected"); $("banner").textContent = "This copy isn't connected to the shared database yet, so changes stay on this phone only."; $("banner").hidden = false; return; }
+    settingsRef = db.doc(SETTINGS); gamesCol = db.collection("games"); paysCol = db.collection("payments");
+    const timer = setTimeout(() => status("Can't reach shared data yet"), 10000);
+    settingsRef.onSnapshot(snap => {
+      if (!snap.metadata.fromCache) clearTimeout(timer);
+      settingsExists = snap.exists;
+      if (snap.exists) loadSettings(snap.data());
+      saveLocal(); render();
+      if (!snap.metadata.hasPendingWrites && !snap.metadata.fromCache) status("Shared with everyone");
+    }, () => { clearTimeout(timer); status("Can't load shared data. Reopen the page."); });
+    gamesCol.onSnapshot(snap => {
+      gameDocs = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(g => Array.isArray(g.p));
+      saveLocal(); render();
+    }, () => status("Can't load shuttles. Reopen the page."));
+    paysCol.onSnapshot(snap => {
+      payDocs = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => typeof p.player === "string" && Number(p.amount) > 0);
+      saveLocal(); render();
+    }, () => status("Can't load payments. Reopen the page."));
+  })();
+})();
+</script>
+
+<script>
+if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+</script>
+</body>
+</html>
