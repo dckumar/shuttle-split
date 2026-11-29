@@ -628,10 +628,10 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
         ]));
       } else if (delId === g.id) {
         gl.append(el("li", {}, [
-          el("span", { class: "who" }, [el("strong", { text: `Delete shuttle #${idx}?` }), el("small", { text: g.p.map(nameOf).join(", ") + ". Their shares go away." })]),
+          el("span", { class: "who" }, [el("strong", { text: `Are you sure? Delete shuttle #${idx}` }), el("small", { text: `${g.p.map(nameOf).join(", ")}. This can't be undone.` })]),
           el("span", { class: "end" }, [
-            el("button", { class: "danger small", type: "button", text: "Delete", onclick: () => { delId = null; undoGame(g.id); } }),
-            el("button", { class: "ghost small", type: "button", text: "Keep", onclick: () => { delId = null; render(); } })
+            el("button", { class: "danger small", type: "button", text: "Yes, delete", onclick: () => { delId = null; undoGame(g.id); } }),
+            el("button", { class: "ghost small", type: "button", text: "No", onclick: () => { delId = null; render(); } })
           ])
         ]));
       } else {
