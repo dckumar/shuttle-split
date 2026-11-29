@@ -96,6 +96,10 @@ th { font-size: .74rem; text-transform: uppercase; letter-spacing: .06em; color:
 .sorth.on .arr { opacity: 1 }
 .sorth:focus-visible { outline: 2px solid var(--court); outline-offset: 2px; border-radius: 4px }
 th.num .sorth { justify-content: flex-end }
+td.owecell { white-space: nowrap }
+td.owecell .big { display: block; font-family: var(--display); font-size: 1.25rem; font-weight: 700 }
+td.owecell .was { display: block; color: var(--muted); font-size: .78rem; white-space: nowrap }
+td.owecell s.was { display: inline; font-size: .85rem }
 td.num, th.num { text-align: right }
 td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text-align: right }
 .qty { display: inline-flex; align-items: center; gap: 6px }
@@ -618,8 +622,15 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     if (!ps.length) cw.append(el("p", { class: "empty", text: "No players yet." }));
     else {
       const tb = el("tbody");
-      const rowOf = p => c.rows.find(x => x.id === p.id) || { q: 0, owes: 0 };
-      const val = p => countSort.k === "q" ? rowOf(p).q : countSort.k === "owes" ? (p.id === c.buyer ? -1 : rowOf(p).owes) : 0;
+      const rowOf = p => c.rows.find(x => x.id === p.id) || { q: 0, owes: 0, paid: 0, due: 0 };
+      const oweCell = (p, r) => {
+        if (p.id === c.buyer) return el("span", { class: "big", text: "—" });
+        if (!c.per) return el("span", { class: "big", text: "–" });
+        const st = statusOf(r);
+        if (st && st[0] === "paid") return [el("s", { class: "was", text: money(r.owes) }), " ", el("span", { class: "pill paid", text: st[1] })];
+        return [el("span", { class: "big", text: money(Math.max(0, r.due)) }), r.paid > 0 ? el("small", { class: "was", text: `paid ${money(r.paid)} of ${money(r.owes)}` }) : null];
+      };
+      const val = p => countSort.k === "q" ? rowOf(p).q : countSort.k === "owes" ? (p.id === c.buyer ? -1 : Math.max(0, rowOf(p).due)) : 0;
       const sorted = ps.slice().sort((a, b) => (countSort.k === "name" ? byName(a.name, b.name) : (val(a) - val(b)) || byName(a.name, b.name) * countSort.dir) * countSort.dir);
       const sortTh = (k, label, cls) => {
         const on = countSort.k === k;
@@ -638,7 +649,7 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
             el("span", { text: fmtQ(r.q) }),
             el("button", { type: "button", "aria-label": "Add a quarter for " + p.name, text: "+", onclick: () => adjust(p.id, 1, r.q) })
           ])),
-          el("td", { class: "big", text: p.id === c.buyer ? "—" : (c.per ? money(r.owes) : "–") })
+          el("td", { class: "num owecell" }, oweCell(p, r))
         ])); });
       cw.append(el("div", { style: "overflow-x:auto" }, el("table", {}, [
         el("thead", {}, el("tr", {}, [sortTh("name", "Player"), sortTh("q", "Shuttles", "num"), sortTh("owes", "Owes", "num")])), tb])));
