@@ -262,10 +262,10 @@ window.APES_ME = {
             <select id="nbBuyer"><option value="">Pick a player</option></select>
           </label>
           <label for="nbCost">Price of box of 10
-            <input id="nbCost" type="number" inputmode="decimal" min="0" step="1">
+            <input id="nbCost" type="number" inputmode="decimal" min="0" step="1" readonly title="Set in Admin">
           </label>
         </div>
-        <label for="nbUpi">Buyer's UPI ID for Google Pay
+        <label for="nbUpi" hidden>Buyer's UPI ID for Google Pay
           <input id="nbUpi" type="text" inputmode="email" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="e.g. 9876543210@okaxis">
         </label>
         <p class="stat" id="nbMsg"></p>
@@ -349,7 +349,7 @@ window.APES_ME = {
       <h2 id="h-setup">The box</h2>
       <div class="grid2">
         <label for="cost">Cost of box of 10
-          <input id="cost" type="number" inputmode="decimal" min="0" step="1" placeholder="e.g. 1200">
+          <input id="cost" type="number" inputmode="decimal" min="0" step="1" placeholder="Set in Admin" readonly title="Set in Admin">
         </label>
         <label for="buyer">Bought by
           <select id="buyer"><option value="">Pick a player</option></select>
@@ -357,21 +357,21 @@ window.APES_ME = {
       </div>
       <div class="upiwrap" id="upiWrap" hidden>
         <label for="upi" id="upiLabel">Buyer's UPI ID for Google Pay</label>
-        <form class="addp" id="upiForm">
+        <form class="addp" id="upiForm" hidden>
           <input id="upi" type="text" inputmode="email" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="e.g. 9876543210@okaxis">
           <button class="primary" type="submit" id="upiSave">Save</button>
         </form>
         <p class="hint" id="upiHint"></p>
       </div>
       <label for="cur">Currency symbol
-        <input id="cur" type="text" maxlength="4" value="₹">
+        <input id="cur" type="text" maxlength="4" value="₹" readonly title="Set in Admin">
       </label>
       <p class="stat" id="perShuttle"></p>
     </section>
     <section aria-labelledby="h-players">
       <h2 id="h-players">Club players</h2>
-      <p class="hint">One list for every 3apes.club app. Names added or removed here show up in Canteen too.</p>
-      <form class="addp" id="addForm">
+      <p class="hint">One list for every 3apes.club app. The admin adds, renames and removes players in <a href="https://3apes.club/admin/">Admin</a>.</p>
+      <form class="addp" id="addForm" hidden>
         <input id="newName" type="text" placeholder="Add a name" autocomplete="off" aria-label="Player name">
         <button class="primary" type="submit">Add</button>
       </form>
@@ -567,8 +567,8 @@ window.APES_ME = {
   function setWho(id) { lsSet("auditWho", id || ""); APES_ME.set(id || ""); whoDirty = false; renderAudit(); }
   const addMe = n => { const id = uid(); audit("player.add", `Added player ${n}`, { player: id, name: n }); patchPlayers({ [id]: { name: n.slice(0, 30), order: Date.now() } }); return id; };
   let askedWho = false;
-  function maybeAskWho() { if (askedWho || whoGet() || !players().length) return; askedWho = true; APES_ME.ask(players(), setWho, { onAdd: addMe }); }
-  $("meChip").addEventListener("click", () => APES_ME.ask(players(), setWho, { current: whoGet(), canClose: true, onAdd: addMe }));
+  function maybeAskWho() { if (askedWho || whoGet() || !players().length) return; askedWho = true; APES_ME.ask(players(), setWho, { note: "Not listed? Ask the admin to add you." }); }
+  $("meChip").addEventListener("click", () => APES_ME.ask(players(), setWho, { current: whoGet(), canClose: true, note: "Not listed? Ask the admin to add you." }));
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") renderAudit(); });
   function renderAudit() {
     { const me0 = whoGet(); $("meChip").textContent = me0 && allPlayers()[me0] ? nameOf(me0) : "Pick your name"; if (lsGet("auditWho") && !APES_ME.get()) APES_ME.set(lsGet("auditWho")); }
@@ -864,13 +864,14 @@ window.APES_ME = {
   function renderSetup(c, ps) {
     if (document.activeElement !== $("cost")) $("cost").value = c.cost || "";
     if (document.activeElement !== $("cur")) $("cur").value = raw.cur || "";
-    $("perShuttle").textContent = c.cost ? `Box ${c.b}: one shuttle costs ${money(c.per)}. A ¼ shuttle costs ${money(c.per / 4)}.` : "Enter the box cost to see the price per shuttle.";
+    $("perShuttle").textContent = c.cost ? `Box ${c.b}: one shuttle costs ${money(c.per)}. A ¼ shuttle costs ${money(c.per / 4)}.` : "The admin sets the box price in Admin.";
     $("upiWrap").hidden = !c.buyer;
     if (c.buyer) {
       $("upiLabel").firstChild.textContent = `${nameOf(c.buyer)}'s UPI ID for Google Pay`;
       if (document.activeElement !== $("upi") && !upiDirty) $("upi").value = upiOf(c.buyer);
       const v = $("upi").value.trim();
-      $("upiHint").textContent = upiSaved && v === upiOf(c.buyer) ? "Saved. Pay buttons now open Google Pay with this UPI ID." : !v ? "Find it in Google Pay: tap your photo, then look under your name for the UPI ID. It looks like 9876543210@okaxis. A phone number on its own won't work."
+      $("upiHint").textContent = upiOf(c.buyer) ? `Pay buttons open Google Pay with ${upiOf(c.buyer)}. The admin changes UPI IDs in Admin.` : `No UPI ID saved for ${nameOf(c.buyer)} yet. Ask the admin to add it in Admin.`;
+      if (0) $("upiHint").textContent = upiSaved && v === upiOf(c.buyer) ? "Saved. Pay buttons now open Google Pay with this UPI ID." : !v ? "Find it in Google Pay: tap your photo, then look under your name for the UPI ID. It looks like 9876543210@okaxis. A phone number on its own won't work."
         : validUpi(v) ? (v === upiOf(c.buyer) ? "Pay buttons open Google Pay with this UPI ID and the amount filled in." : "Tap Save to use this UPI ID.")
         : /^\+?\d[\d\s-]{8,}$/.test(v) ? "That's a phone number. Google Pay needs the full UPI ID, for example 9876543210@okaxis."
         : "That doesn't look like a UPI ID. It should look like name@bank, for example 9876543210@okaxis.";
@@ -878,9 +879,9 @@ window.APES_ME = {
     const sel = $("buyer"); sel.replaceChildren(el("option", { value: "", text: "Pick a player" }));
     ps.forEach(p => { const o = el("option", { value: p.id, text: p.name }); if (p.id === c.buyer) o.selected = true; sel.append(o); });
     const pc = $("playerChips"); pc.replaceChildren();
-    if (!ps.length) pc.append(el("p", { class: "empty", text: "No players yet. Add everyone who plays from this box." }));
+    if (!ps.length) pc.append(el("p", { class: "empty", text: "No players yet. The admin adds them in Admin." }));
     ps.forEach(p => pc.append(el("span", { class: "chip" + (p.id === c.buyer ? " buyer" : "") }, [
-      p.name, el("button", { class: "x", type: "button", "aria-label": "Remove " + p.name, text: "×", onclick: () => removePlayer(p.id) })
+      p.name
     ])));
     const rw = $("resetWrap"); rw.replaceChildren();
     if (confirmReset) rw.append(el("div", { class: "confirm" }, [
@@ -949,7 +950,7 @@ window.APES_ME = {
     $("nbMsg").textContent = ""; $("nbCost").value = ""; $("nbBuyer").value = "";
     if (upi && upi !== upiOf(buyer)) { audit("player.upi", `UPI ID for ${nameOf(buyer)}: ${upiOf(buyer) || "none"} → ${upi}`, { player: buyer, before: upiOf(buyer), after: upi }); patchPlayers({ [buyer]: { upi } }); }
     audit("box.buyer", `Box ${box()} bought by ${nameOf(buyer)} for ${money(cost)}`, { box: box(), buyer, cost });
-    patchSettings(setBox({ buyer, cost }));
+    patchSettings(setBox({ buyer }));
     toast(`Box ${box()} saved. ${nameOf(buyer)} bought it.`);
   });
   function saveEdit(g) {

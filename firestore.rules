@@ -1,15 +1,36 @@
 rules_version = '2';
-// Anyone with the app link can read and write the group's data (no sign-in), as requested.
+// One database for every 3apes.club app. Players use the apps without signing in.
+// Setup (players, waiters, menu, photos, box price, currency) can only be changed by the admin login.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /splitter/{id} { allow read: if true; allow write: if id == "current"; }
+    function isAdmin() { return request.auth != null && request.auth.token.email == 'admin@3apes.club'; }
+    // Shuttle Split (shuttle.3apes.club)
+    match /splitter/{id} { allow read: if true;
+      allow write: if id == "current" && (isAdmin() || (resource != null && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['cur', 'players', 'boxCost']))); }
     match /games/{id} { allow read, delete: if true;
       allow create, update: if request.resource.data.p is list && request.resource.data.p.size() == 4; }
     match /payments/{id} { allow read, delete: if true;
       allow create, update: if request.resource.data.amount is number && request.resource.data.amount > 0; }
-    match /club/{id} { allow read: if true; allow write: if id == "roster"; }
-    // Audit log for every 3apes.club app: anyone can add an entry, nobody can change or delete one.
+
+    // Shared player list for every 3apes.club app
+    match /club/{id} { allow read: if true; allow write: if id == "roster" && isAdmin(); }
+
+    // Audit log for every app: add-only, never edited or deleted
     match /audit/{id} { allow read: if true; allow update, delete: if false;
       allow create: if request.resource.data.app is string && request.resource.data.at is number && request.resource.data.text is string; }
+
+    // Canteen dish photos taken in the app: one small JPEG per dish, stored as a data URL
+    match /dishpics/{id} { allow read: if true; allow delete: if false;
+      allow create, update: if isAdmin() && request.resource.data.img is string && request.resource.data.img.size() < 400000
+        && request.resource.data.img.matches('data:image/jpeg;base64,.*'); }
+
+    // Canteen (canteen.3apes.club; paths keep the old tiffin names)
+    match /tiffin/{id} { allow read: if true; allow write: if id == "settings" && isAdmin(); }
+    match /days/{date} {
+      allow read: if true;
+      allow create, update: if date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && request.resource.data.items is map;
+      match /orders/{pid} { allow read, delete: if true;
+        allow create, update: if request.resource.data.items is map; }
+    }
   }
 }
