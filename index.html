@@ -120,6 +120,10 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
 .paybtn { display: inline-flex; align-items: center; justify-content: center; background: var(--cork); color: #1d2a23; border: 1px solid var(--cork); border-radius: 8px; padding: 6px 12px; font-weight: 700; font-size: .85rem; text-decoration: none; white-space: nowrap }
 .paybtn:focus-visible { outline: 2px solid var(--court); outline-offset: 2px }
 .payrow .acts { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap }
+.alert { border: 2px solid var(--cork) }
+.nbform { display: flex; flex-direction: column; gap: 12px }
+.toast { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 12px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); background: var(--court); color: var(--court-ink); display: flex; gap: 12px; align-items: center; justify-content: space-between; font-weight: 500 }
+.toast button { background: transparent; color: var(--court-ink); border-color: var(--court-ink); flex-shrink: 0 }
 .banner { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--part-bg); color: var(--fg); border: 1px solid var(--cork); font-size: .92rem }
 .confirm { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
 @media (max-width: 380px) { .grid2 { grid-template-columns: 1fr } nav a { font-size: .8rem } }
@@ -134,6 +138,7 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
   </header>
 
   <p class="banner" id="banner" hidden></p>
+  <div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button type="button" id="toastUndo">Undo</button></div>
 
   <nav aria-label="Sections">
     <a href="#dashboard" data-view="dashboard">Dashboard</a>
@@ -144,6 +149,32 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
 
   <!-- DASHBOARD -->
   <div class="view" id="v-dashboard">
+    <section aria-labelledby="h-earlier" id="dEarlierSec" class="alert" hidden>
+      <h2 id="h-earlier">Settle up</h2>
+      <p class="hint" id="dEarlierHint"></p>
+      <ul class="list" id="dEarlier"></ul>
+    </section>
+
+    <section aria-labelledby="h-newbox" id="newBoxSec" class="alert" hidden>
+      <h2 id="h-newbox">Who bought the new box?</h2>
+      <p class="hint" id="newBoxHint"></p>
+      <form id="newBoxForm" class="nbform">
+        <div class="grid2">
+          <label for="nbBuyer">Bought by
+            <select id="nbBuyer"><option value="">Pick a player</option></select>
+          </label>
+          <label for="nbCost">Price of box of 10
+            <input id="nbCost" type="number" inputmode="decimal" min="0" step="1">
+          </label>
+        </div>
+        <label for="nbUpi">Buyer's UPI ID for Google Pay
+          <input id="nbUpi" type="text" inputmode="email" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="e.g. 9876543210@okaxis">
+        </label>
+        <p class="stat" id="nbMsg"></p>
+        <button class="primary" type="submit">Save new box</button>
+      </form>
+    </section>
+
     <section aria-labelledby="h-dash">
       <div class="boxhead"><h2 id="h-dash">This box</h2><strong id="dBoxLabel"></strong></div>
       <div class="tiles">
@@ -163,10 +194,6 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
       <ul class="list" id="dOwe"></ul>
     </section>
 
-    <section aria-labelledby="h-earlier" id="dEarlierSec" hidden>
-      <h2 id="h-earlier">Unpaid from earlier boxes</h2>
-      <ul class="list" id="dEarlier"></ul>
-    </section>
 
     <section aria-labelledby="h-recent">
       <h2 id="h-recent">Recent shuttles</h2>
@@ -436,6 +463,20 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
       });
     }
     $("dEarlierSec").hidden = !any;
+    const openBoxes = [...new Set([...ea.querySelectorAll("small")].map(x => x.textContent.split(" ·")[0]))];
+    $("dEarlierHint").textContent = any ? `${openBoxes.join(", ")} ${openBoxes.length > 1 ? "are" : "is"} finished. Tap Pay to send your share, then Paid once it has gone.` : "";
+
+    // New box card: shown to everyone until the current box has a buyer.
+    const needBuyer = !c.buyer && ps.length > 0;
+    $("newBoxSec").hidden = !needBuyer;
+    if (needBuyer) {
+      $("newBoxHint").textContent = c.b > 1 ? `Box ${c.b - 1} is used up. Add who bought box ${c.b} so shuttles and payments go to them.` : "Add who bought this box of 10 so everyone knows who to pay.";
+      const nb = $("nbBuyer"), keep = nb.value;
+      nb.replaceChildren(el("option", { value: "", text: "Pick a player" }));
+      ps.forEach(p => nb.append(el("option", { value: p.id, text: p.name })));
+      nb.value = ps.some(p => p.id === keep) ? keep : "";
+      if (document.activeElement !== $("nbCost") && !$("nbCost").value) $("nbCost").value = c.cost || "";
+    }
 
     const rc = $("dRecent"); rc.replaceChildren();
     const gs = gamesOf(c.b);
@@ -572,13 +613,44 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     if (boxInfo(box()).buyer === id) Object.assign(patch, merge(patch, setBox({ buyer: "" })));
     patchSettings(patch);
   }
+  let toastTimer;
+  function toast(text, undo) {
+    $("toastText").textContent = text; $("toastUndo").hidden = !undo; $("toastUndo").onclick = () => { hideToast(); undo(); };
+    $("toast").hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 12000);
+  }
+  function hideToast() { $("toast").hidden = true; }
+
   function logGame() {
     if (picked.length !== 4) return;
-    const g = { id: uid(), p: picked.slice(), at: Date.now(), box: box() };
+    const b = box();
+    const g = { id: uid(), p: picked.slice(), at: Date.now(), box: b };
     picked = [];
-    gameDocs = gameDocs.concat(g); saveLocal(); render();
+    gameDocs = gameDocs.concat(g); saveLocal();
     if (gamesCol) queue(() => gamesCol.doc(g.id).set({ p: g.p, at: g.at, box: g.box }));
+    if (gamesOf(b).length >= 10) {
+      // Box used up: keep its price and buyer, and open the next box with no buyer yet.
+      const { cost, buyer } = boxInfo(b), nb = b + 1;
+      patchSettings({ box: nb, boxes: { [b]: { cost, buyer }, [nb]: { cost, buyer: "" } }, buyer: "" });
+      location.hash = "#dashboard";
+      toast(`Box ${b} is finished. Everyone can settle up now, and box ${nb} needs a buyer.`, () => {
+        undoGame(g.id);
+        if (box() === nb && !boxInfo(nb).buyer) patchSettings({ box: b, buyer, boxCost: cost });
+      });
+    } else render();
   }
+  $("nbBuyer").addEventListener("change", e => { $("nbUpi").value = upiOf(e.target.value); $("nbMsg").textContent = ""; });
+  $("newBoxForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const buyer = $("nbBuyer").value, cost = Math.max(0, Number($("nbCost").value) || 0), upi = $("nbUpi").value.trim();
+    if (!buyer) { $("nbMsg").textContent = "Pick who bought the box."; return; }
+    if (!cost) { $("nbMsg").textContent = "Enter the price of the box."; return; }
+    if (upi && !validUpi(upi)) { $("nbMsg").textContent = "That UPI ID doesn't look right. It should look like 9876543210@okaxis, or leave it empty."; return; }
+    let patch = setBox({ buyer, cost });
+    if (upi && upi !== upiOf(buyer)) patch = merge(patch, { players: { [buyer]: { upi } } });
+    $("nbMsg").textContent = ""; $("nbCost").value = ""; $("nbBuyer").value = "";
+    patchSettings(patch);
+    toast(`Box ${box()} saved. ${nameOf(buyer)} bought it.`);
+  });
   function undoGame(id) {
     gameDocs = gameDocs.filter(g => g.id !== id); saveLocal(); render();
     if (gamesCol) queue(() => gamesCol.doc(id).delete());
