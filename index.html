@@ -363,11 +363,13 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     } else patchSettings({ players: pp });
   }
   const players = () => Object.entries(allPlayers()).filter(([, v]) => isObj(v) && !v.removed && typeof v.name === "string")
-    .sort((a, b) => (a[1].order || 0) - (b[1].order || 0)).map(([id, v]) => ({ id, name: v.name }));
+    .sort((a, b) => a[1].name.localeCompare(b[1].name, undefined, { sensitivity: "base" })).map(([id, v]) => ({ id, name: v.name }));
   const gamesOf = b => gameDocs.filter(g => (Number(g.box) || 1) === b && Array.isArray(g.p)).sort((a, c) => a.at - c.at);
   const paysOf = b => payDocs.filter(p => (Number(p.box) || 1) === b);
   const adjOf = b => (isObj(raw.adj) && isObj(raw.adj[b])) ? raw.adj[b] : {};
   const nameOf = id => { const v = allPlayers()[id]; return v && v.name ? v.name : "Removed player"; };
+  const byName = (a, b) => a.localeCompare(b, undefined, { sensitivity: "base" });
+  const namesOf = ids => ids.map(nameOf).sort(byName).join(", ");
   const money = v => (raw.cur || "") + r2(v).toLocaleString(undefined, { minimumFractionDigits: r2(v) % 1 ? 2 : 0, maximumFractionDigits: 2 });
   const fmtQ = q => { const s = Math.floor(q / 4), r = q % 4; const fr = ["", "¼", "½", "¾"][r]; return (s ? s : (fr ? "" : "0")) + fr; };
   const upiOf = id => { const v = allPlayers()[id]; return v && typeof v.upi === "string" ? v.upi.trim() : ""; };
@@ -485,7 +487,7 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
       const corkR = Math.min(9, step * 0.42), skirtX = x + corkR * 1.2;
       const sel = selSlot === i;
       const grp = sv("g", { class: "slot", tabindex: 0, role: "button", "aria-pressed": String(sel),
-        "aria-label": used ? `Shuttle ${i + 1}: ${g.p.map(nameOf).join(", ")}` : `Shuttle ${i + 1}: not used yet` });
+        "aria-label": used ? `Shuttle ${i + 1}: ${namesOf(g.p)}` : `Shuttle ${i + 1}: not used yet` });
       const t = sv("g", {});
       // feather skirt (opens to the right), nested shuttles overlap like a real tube
       t.append(sv("path", { d: `M ${skirtX} ${cy - corkR * 0.9} L ${x + w} ${cy - 30} L ${x + w} ${cy + 30} L ${skirtX} ${cy + corkR * 0.9} Z`,
@@ -512,14 +514,14 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     for (let i = 0; i < n; i++) {
       const used = !!gs[i], sel = selSlot === i;
       nums.append(el("button", { type: "button", class: "num" + (used ? " used" : "") + (sel ? " sel" : ""), "aria-pressed": String(sel),
-        "aria-label": used ? `Shuttle ${i + 1}: ${gs[i].p.map(nameOf).join(", ")}` : `Shuttle ${i + 1}: not used yet`, text: String(i + 1),
+        "aria-label": used ? `Shuttle ${i + 1}: ${namesOf(gs[i].p)}` : `Shuttle ${i + 1}: not used yet`, text: String(i + 1),
         onclick: () => { selSlot = i; render(); $("tubeNums").children[i].focus({ preventScroll: true }); } }));
     }
     const info = $("slotInfo"); info.replaceChildren();
     const i = selSlot, g = gs[i];
     info.append(el("span", { class: "big", text: String(i + 1) }));
     info.append(el("span", { class: "txt" }, g
-      ? [el("strong", { text: g.p.map(nameOf).join(", ") }), el("small", { text: `Shuttle ${i + 1} · ${when(g.at)} · tap another number to see who played` })]
+      ? [el("strong", { text: namesOf(g.p) }), el("small", { text: `Shuttle ${i + 1} · ${when(g.at)} · tap another number to see who played` })]
       : [el("strong", { text: "Not used yet" }), el("small", { text: `${10 - gs.length > 0 ? 10 - gs.length : 0} shuttles left in box ${b}. Log a game to use the next one.` })]));
   }
 
@@ -587,7 +589,7 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
       const g = gs[i];
       rc.append(el("li", { class: g ? "" : "slot-empty" }, [
         el("span", { class: "who" }, g
-          ? [el("span", {}, [el("span", { class: "n", text: "#" + (i + 1) }), g.p.map(nameOf).join(", ")]), el("small", { text: when(g.at) })]
+          ? [el("span", {}, [el("span", { class: "n", text: "#" + (i + 1) }), namesOf(g.p)]), el("small", { text: when(g.at) })]
           : [el("span", {}, [el("span", { class: "n", text: "#" + (i + 1) }), "Not used yet"])])
       ]));
     }
@@ -644,7 +646,7 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
         ]));
       } else if (delId === g.id) {
         gl.append(el("li", {}, [
-          el("span", { class: "who" }, [el("strong", { text: `Are you sure? Delete shuttle #${idx}` }), el("small", { text: `${g.p.map(nameOf).join(", ")}. This can't be undone.` })]),
+          el("span", { class: "who" }, [el("strong", { text: `Are you sure? Delete shuttle #${idx}` }), el("small", { text: `${namesOf(g.p)}. This can't be undone.` })]),
           el("span", { class: "end" }, [
             el("button", { class: "danger small", type: "button", text: "Yes, delete", onclick: () => { delId = null; undoGame(g.id); } }),
             el("button", { class: "ghost small", type: "button", text: "No", onclick: () => { delId = null; render(); } })
@@ -652,7 +654,7 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
         ]));
       } else {
         gl.append(el("li", {}, [
-          el("span", { class: "who" }, [el("span", {}, [el("span", { class: "n", text: "#" + idx }), g.p.map(nameOf).join(", ")]), el("small", { text: when(g.at) })]),
+          el("span", { class: "who" }, [el("span", {}, [el("span", { class: "n", text: "#" + idx }), namesOf(g.p)]), el("small", { text: when(g.at) })]),
           el("span", { class: "end" }, [
             el("button", { class: "ghost small", type: "button", text: "Edit", "aria-label": "Edit players of shuttle " + idx, onclick: () => { editId = g.id; delId = null; editPick = g.p.filter(id => ps.some(p => p.id === id)); render(); } }),
             el("button", { class: "danger small", type: "button", text: "Delete", "aria-label": "Delete shuttle " + idx, onclick: () => { delId = g.id; editId = null; render(); } })
@@ -789,7 +791,7 @@ td.big { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text
     const p = editPick.slice(); editId = null; editPick = [];
     gameDocs = gameDocs.map(x => x.id === g.id ? { ...x, p } : x); saveLocal(); render();
     if (gamesCol) queue(() => gamesCol.doc(g.id).set({ p, at: g.at, box: Number(g.box) || 1 }));
-    toast(`Shuttle updated: ${p.map(nameOf).join(", ")}`);
+    toast(`Shuttle updated: ${namesOf(p)}`);
   }
   function undoGame(id) {
     gameDocs = gameDocs.filter(g => g.id !== id); saveLocal(); render();
