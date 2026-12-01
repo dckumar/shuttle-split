@@ -208,6 +208,7 @@ window.APES_ME = {
   }
 };
 </script>
+<script src="https://3apes.club/gate.js"></script>
 </head>
 <body>
 <div id="splash" aria-hidden="true"><img src="icons/splash.png" alt="" width="640" height="323"><span id="splashN">3</span></div>
@@ -405,7 +406,7 @@ window.APES_ME = {
   </div>
 </main>
 
-<script>window.__shuttleDb = new Promise(r => { window.__resolveDb = r; setTimeout(() => r(null), 15000); });</script>
+<script>window.__shuttleDb = new Promise(r => { window.__resolveDb = r; APES_GATE.then(() => setTimeout(() => r(null), 15000)); });</script>
 <script type="module" src="db.js"></script>
 <script>
 (() => {
@@ -563,7 +564,7 @@ window.APES_ME = {
 
   const APP_NAMES = { shuttle: "Shuttle", canteen: "Canteen" };
   // The phone's name is shared by every 3apes.club app (APES_ME cookie); this app's old pick is the fallback.
-  function whoGet() { return APES_ME.get() || lsGet("auditWho") || ""; }
+  function whoGet() { return APES_ME.get() || (window.APES_AUTH && APES_AUTH.me() ? "" : lsGet("auditWho")) || ""; } // signed in: the player from 3apes.club/gate.js
   function setWho(id) { lsSet("auditWho", id || ""); APES_ME.set(id || ""); whoDirty = false; renderAudit(); }
   const addMe = n => { const id = uid(); audit("player.add", `Added player ${n}`, { player: id, name: n }); patchPlayers({ [id]: { name: n.slice(0, 30), order: Date.now() } }); return id; };
   let askedWho = false;
@@ -571,10 +572,10 @@ window.APES_ME = {
   $("meChip").addEventListener("click", () => APES_ME.ask(players(), setWho, { current: whoGet(), canClose: true, note: "Not listed? Ask the admin to add you." }));
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") renderAudit(); });
   function renderAudit() {
-    { const me0 = whoGet(); $("meChip").textContent = me0 && allPlayers()[me0] ? nameOf(me0) : "Pick your name"; if (lsGet("auditWho") && !APES_ME.get()) APES_ME.set(lsGet("auditWho")); }
-    const w = $("auditWho"), me = whoGet();
+    { const me0 = whoGet(); $("meChip").textContent = me0 && allPlayers()[me0] ? nameOf(me0) : "Pick your name"; }
+    const w = $("auditWho"), me = whoGet(), signed = !!(window.APES_AUTH && APES_AUTH.me()); w.disabled = signed;
     const n = me && allPlayers()[me] ? nameOf(me) : "";
-    $("whoHint").textContent = whoDirty ? "Tap Save to keep this choice." : n ? `Changes from this phone are recorded as ${n}.` : "Pick your name and tap Save, so your changes show who made them.";
+    $("whoHint").textContent = whoDirty ? "Tap Save to keep this choice." : n ? (signed ? `You're signed in as ${n}, so changes from this phone are recorded as ${n}.` : `Changes from this phone are recorded as ${n}.`) : "Pick your name and tap Save, so your changes show who made them.";
     if (!whoDirty && document.activeElement !== w) w.replaceChildren(el("option", { value: "", text: "Not set" }),
       ...players().map(p => Object.assign(el("option", { value: p.id, text: p.name }), { selected: p.id === me })));
     const ul = $("auditList"); ul.replaceChildren();
