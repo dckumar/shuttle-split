@@ -5,6 +5,7 @@ const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 const setStatus = t => { const s = document.getElementById("sync"); if (s) s.textContent = t; };
 
 async function connect() {
+  await window.APES_GATE; // signed in as an approved club player (see 3apes.club/gate.js)
   if (!firebaseConfig || !firebaseConfig.apiKey || !firebaseConfig.projectId) return null;
   const { initializeApp } = await import(SDK + "firebase-app.js");
   const F = await import(SDK + "firebase-firestore.js");
