@@ -32,3 +32,5 @@ A phone app (PWA) for splitting badminton shuttle costs in doubles. Each shuttle
 ## Good to know
 - "No restrictions" means anyone who has the link can change or delete data. Keep the link within the group, and use **Setup > Backup > Save backup file** now and then.
 - The Firebase settings in `config.js` are meant to be public; the rules decide what can be written.
+
+**Moved (2026-12-01):** this app now lives at https://3apes.club/shuttle/ (source: dckumar/3apes-home, folder `shuttle/`), so one sign-in covers every club app. This repo only serves a redirect for old links and home-screen icons.
